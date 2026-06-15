@@ -57,7 +57,7 @@ function renderMd(md) {
 
 // ── Per-slide frontmatter ─────────────────────────────────────────────────────
 // Whitelist of recognized config keys. Anything else means the block is content.
-var _FM_WHITELIST = { bg: true, reveal: true };
+var _FM_WHITELIST = { background: true, reveal: true };
 
 /**
  * Parse optional frontmatter at the top of a raw slide string.

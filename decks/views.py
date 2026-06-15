@@ -17,26 +17,38 @@ _GF_FAMILIES = {
     'Inter':             'Inter:wght@400;500;600',
     'JetBrains Mono':    'JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400',
     'Merriweather':      'Merriweather:wght@400;700',
-    'Lora':              'Lora:wght@400;600',
+    'Lora':              'Lora:ital,wght@0,400;0,600;1,400',
     'DM Sans':           'DM+Sans:wght@400;500;600',
-    'Fraunces':          'Fraunces:wght@400;600',
+    'Fraunces':          'Fraunces:ital,wght@0,400;0,600;1,400',
     'Outfit':            'Outfit:wght@400;500;600',
-    'Playfair Display':  'Playfair+Display:wght@400;600;700',
+    'Playfair Display':  'Playfair+Display:ital,wght@0,400;0,600;0,700;1,400',
     'Space Grotesk':     'Space+Grotesk:wght@400;500;600',
     'Nunito':            'Nunito:wght@400;500;600',
+    'Caveat':            'Caveat:wght@400;600;700',
+    'Source Serif 4':    'Source+Serif+4:ital,wght@0,400;0,600;1,400',
+    'Raleway':                'Raleway:wght@400;500;600',
+    'Josefin Sans':           'Josefin+Sans:wght@400;500;600',
+    'Newsreader':             'Newsreader:ital,wght@0,400;0,600;1,400',
+    'Bricolage Grotesque':    'Bricolage+Grotesque:wght@400;500;600',
 }
 
 _FONT_CSS = {
-    'Inter':            "'Inter', sans-serif",
-    'JetBrains Mono':   "'JetBrains Mono', monospace",
-    'Merriweather':     "'Merriweather', serif",
-    'Lora':             "'Lora', serif",
-    'DM Sans':          "'DM Sans', sans-serif",
-    'Fraunces':         "'Fraunces', serif",
-    'Outfit':           "'Outfit', sans-serif",
-    'Playfair Display': "'Playfair Display', serif",
-    'Space Grotesk':    "'Space Grotesk', sans-serif",
-    'Nunito':           "'Nunito', sans-serif",
+    'Inter':                 "'Inter', sans-serif",
+    'JetBrains Mono':        "'JetBrains Mono', monospace",
+    'Merriweather':          "'Merriweather', serif",
+    'Lora':                  "'Lora', serif",
+    'DM Sans':               "'DM Sans', sans-serif",
+    'Fraunces':              "'Fraunces', serif",
+    'Outfit':                "'Outfit', sans-serif",
+    'Playfair Display':      "'Playfair Display', serif",
+    'Space Grotesk':         "'Space Grotesk', sans-serif",
+    'Nunito':                "'Nunito', sans-serif",
+    'Caveat':                "'Caveat', cursive",
+    'Source Serif 4':        "'Source Serif 4', serif",
+    'Raleway':               "'Raleway', sans-serif",
+    'Josefin Sans':          "'Josefin Sans', sans-serif",
+    'Newsreader':            "'Newsreader', serif",
+    'Bricolage Grotesque':   "'Bricolage Grotesque', sans-serif",
 }
 
 
@@ -48,7 +60,7 @@ def _resolve_theme(deck):
 
 
 def _deck_font_url(deck, theme):
-    """Return a Google Fonts URL loading only the fonts this deck needs."""
+    """Return a Google Fonts URL loading only the fonts this deck needs (present page)."""
     needed = {theme.font_heading, theme.font_body, theme.font_mono, deck.font}
     families = sorted(_GF_FAMILIES[f] for f in needed if f in _GF_FAMILIES)
     if not families:
@@ -56,17 +68,54 @@ def _deck_font_url(deck, theme):
     return 'https://fonts.googleapis.com/css2?' + '&'.join(f'family={f}' for f in families) + '&display=swap'
 
 
-def _theme_config(deck, theme):
-    """Return a dict of all theme/deck rendering config for JS injection."""
+def _all_theme_fonts_url(themes):
+    """Return a Google Fonts URL loading every font used by any theme (editor page)."""
+    needed = set()
+    for t in themes:
+        for fname in [t.font_heading, t.font_body, t.font_mono]:
+            if fname in _GF_FAMILIES:
+                needed.add(_GF_FAMILIES[fname])
+    for fname in [c for c, _ in Deck.FONT_CHOICES]:
+        if fname in _GF_FAMILIES:
+            needed.add(_GF_FAMILIES[fname])
+    families = sorted(needed)
+    if not families:
+        return ''
+    return 'https://fonts.googleapis.com/css2?' + '&'.join(f'family={f}' for f in families) + '&display=swap'
+
+
+def _theme_font_css(theme):
+    """Return the three CSS font-family strings for a theme."""
     return {
-        'bg':           theme.bg,
-        'text':         theme.text,
-        'accent':       theme.accent,
-        'codeBg':       theme.code_bg,
-        'bgGradient':   theme.bg_gradient or '',
+        'fontHeadingCss': _FONT_CSS.get(theme.font_heading, "'Inter', sans-serif"),
+        'fontBodyCss':    _FONT_CSS.get(theme.font_body,    "'Inter', sans-serif"),
+        'fontMonoCss':    _FONT_CSS.get(theme.font_mono,    "'JetBrains Mono', monospace"),
+    }
+
+
+_DARK_FALLBACK = {
+    'bg': '#0f0f0f', 'text': '#e0e0e0', 'accent': '#4ade80', 'code_bg': '#1a1a1a',
+}
+
+
+def _theme_config(deck, theme):
+    """Return a dict of all theme/deck rendering config for JS injection.
+    Falls back to dark-theme values for any field that is empty/None,
+    so incomplete theme rows never produce invalid CSS."""
+    # Coerce potentially-empty CharField values to reliable strings
+    bg      = theme.bg      or _DARK_FALLBACK['bg']
+    text    = theme.text    or _DARK_FALLBACK['text']
+    accent  = theme.accent  or _DARK_FALLBACK['accent']
+    code_bg = theme.code_bg or _DARK_FALLBACK['code_bg']
+    return {
+        'bg':           bg,
+        'text':         text,
+        'accent':       accent,
+        'codeBg':       code_bg,
+        'bgGradient':   theme.bg_gradient   or '',
         'headingColor': theme.heading_color or '',
-        'accent2':      theme.accent_2 or '',
-        'ruleColor':    theme.rule_color or '',
+        'accent2':      theme.accent_2      or '',
+        'ruleColor':    theme.rule_color     or '',
         'fontHeadingCss': _FONT_CSS.get(theme.font_heading, "'Inter', sans-serif"),
         'fontBodyCss':    _FONT_CSS.get(theme.font_body,    "'Inter', sans-serif"),
         'fontMonoCss':    _FONT_CSS.get(theme.font_mono,    "'JetBrains Mono', monospace"),
@@ -128,13 +177,15 @@ def deck_edit(request, slug):
     categories = Category.objects.filter(user=request.user)
     themes = Theme.objects.all()
     theme = _resolve_theme(deck)
+    themes_list = list(themes)
     return render(request, 'deck_edit.html', {
         'deck': deck,
         'categories': categories,
-        'themes': themes,
+        'themes': themes_list,
         'font_choices': Deck.FONT_CHOICES,
-        'deck_config_json': json.dumps(_theme_config(deck, theme)),
-        'theme_font_url': _deck_font_url(deck, theme),
+        'deck_config': _theme_config(deck, theme),
+        'theme_font_url': _all_theme_fonts_url(themes_list),
+        'themes_font_css': {t.slug: _theme_font_css(t) for t in themes_list},
     })
 
 
@@ -148,7 +199,7 @@ def deck_present(request, slug):
         'deck': deck,
         'theme': theme,
         'back_url': f'/deck/{slug}/',
-        'deck_config_json': json.dumps(_theme_config(deck, theme)),
+        'deck_config': _theme_config(deck, theme),
         'theme_font_url': _deck_font_url(deck, theme),
     })
 
@@ -333,7 +384,7 @@ def explore_present(request, slug):
         'deck': deck,
         'theme': theme,
         'back_url': f'/explore/{slug}/',
-        'deck_config_json': json.dumps(_theme_config(deck, theme)),
+        'deck_config': _theme_config(deck, theme),
         'theme_font_url': _deck_font_url(deck, theme),
     })
 

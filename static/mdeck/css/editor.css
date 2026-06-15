@@ -90,9 +90,6 @@
 .deck-toggle-btn:hover { background: var(--surface-2); color: var(--text); }
 .deck-toggle-btn.active { background: var(--accent); color: #000; font-weight: 600; }
 
-/* ── remove old font-size slider styles ───────────────────────────────────── */
-
-.font-size-wrap { display: none; }
 
 .tab-bar {
   display: flex;
@@ -585,7 +582,21 @@ body.page-body {
 
 .sp-slide .code-window pre,
 .sp-slide .code-window pre code,
-.sp-slide .code-window code { all: unset !important; }
+.sp-slide .code-window code {
+  box-shadow: none !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-size: inherit !important;
+  text-align: left !important;
+  display: block !important;
+  width: auto !important;
+  word-wrap: normal !important;
+}
 .sp-slide .code-window { font-size: 0.55em; width: 100%; }
 
 /* ── Slideshow mode ───────────────────────────────────────────────────────── */
@@ -595,7 +606,7 @@ body.page-body {
   inset: 0;
 }
 
-.reveal-viewport { background: #0f0f0f !important; }
+.reveal-viewport { background-color: #0f0f0f !important; }
 
 /* Reveal.js overrides — font-family controlled dynamically by applyRevealTheme */
 .reveal {
@@ -653,7 +664,21 @@ body.page-body {
 
 .reveal .code-window pre,
 .reveal .code-window pre code,
-.reveal .code-window code { all: unset !important; }
+.reveal .code-window code {
+  box-shadow: none !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-size: inherit !important;
+  text-align: left !important;
+  display: block !important;
+  width: auto !important;
+  word-wrap: normal !important;
+}
 .reveal .code-window { font-size: 0.72em !important; }
 
 .reveal .progress { color: var(--accent) !important; }

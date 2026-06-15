@@ -14,18 +14,34 @@ function _hexToRgba(hex, alpha) {
   return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
 }
 
+// Returns { color, image, size } so callers can set background-color/image/size separately,
+// avoiding shorthand parsing issues in embedded Reveal containers.
 function _computeBg(cfg) {
-  var base = cfg.bgGradient || cfg.bg;
-  var tint = cfg.ruleColor || cfg.text || '#e0e0e0';
+  // background-color must be a plain color; gradients go into background-image
+  var bgColor    = cfg.bg || '#0f0f0f';
+  var bgGradient = cfg.bgGradient || '';
+  var tint       = cfg.ruleColor || cfg.text || '#e0e0e0';
+
   if (cfg.surface === 'dots') {
-    var dot = _hexToRgba(tint, 0.08);
-    return 'radial-gradient(circle,' + dot + ' 1px,transparent 1px) 0 0/24px 24px,' + base;
+    var dot    = _hexToRgba(tint, 0.1);
+    var dotImg = 'radial-gradient(circle,' + dot + ' 1px,transparent 1px)';
+    var image  = bgGradient ? dotImg + ', ' + bgGradient : dotImg;
+    var size   = bgGradient ? '22px 22px, auto'          : '22px 22px';
+    return { color: bgColor, image: image, size: size };
   }
   if (cfg.surface === 'rules') {
-    var rule = _hexToRgba(tint, 0.06);
-    return 'repeating-linear-gradient(to bottom,transparent,transparent 39px,' + rule + ' 39px,' + rule + ' 40px),' + base;
+    var rule    = _hexToRgba(tint, 0.07);
+    var ruleImg = 'repeating-linear-gradient(to bottom,transparent,transparent 39px,' + rule + ' 39px,' + rule + ' 40px)';
+    var image   = bgGradient ? ruleImg + ', ' + bgGradient : ruleImg;
+    return { color: bgColor, image: image, size: 'auto' };
   }
-  return base;
+  return { color: bgColor, image: bgGradient || 'none', size: 'auto' };
+}
+
+// Build a CSS background shorthand string from a _computeBg result (for .sp-slide inline style).
+function _bgToCss(bg) {
+  if (bg.image === 'none') return bg.color;
+  return bg.image + ' 0 0/' + bg.size + ', ' + bg.color;
 }
 
 // ── Reveal.js init ────────────────────────────────────────────────────────────
@@ -45,8 +61,9 @@ function renderSlideshow() {
       html = html.replace(/<li>/g, '<li class="fragment">');
     }
     var attrs = '';
-    if (s.config.bg) {
-      attrs += ' data-background-image="' + s.config.bg.replace(/"/g, '&quot;') + '"';
+    const bgUrl = s.config.background;
+    if (bgUrl) {
+      attrs += ' data-background-image="' + bgUrl.replace(/"/g, '&quot;') + '"';
       attrs += ' data-background-opacity="0.55"';
     }
     return '<section' + attrs + '>' + html + '</section>';

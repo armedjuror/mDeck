@@ -48,8 +48,13 @@ def deck_save(request, slug):
             deck.theme = t
     if 'font' in data and data['font'] in dict(Deck.FONT_CHOICES):
         deck.font = data['font']
-    if 'font_size' in data and data['font_size'] in ('s', 'm', 'l'):
-        deck.font_size = data['font_size']
+    if 'font_size' in data:
+        try:
+            fs = int(data['font_size'])
+            if 20 <= fs <= 80:
+                deck.font_size = fs
+        except (TypeError, ValueError):
+            pass
     if 'surface' in data and data['surface'] in ('blank', 'dots', 'rules'):
         deck.surface = data['surface']
     if 'description' in data:
@@ -271,7 +276,7 @@ def _mcp_tools_schema():
                     'tags': {'type': 'string', 'description': 'Comma-separated tags'},
                     'category': {'type': 'string', 'description': 'Category name'},
                     'surface': {'type': 'string', 'enum': ['blank', 'dots', 'rules'], 'description': 'Slide background texture overlay'},
-                    'font_size': {'type': 'string', 'enum': ['s', 'm', 'l'], 'description': 'Font size scale: s=small, m=medium, l=large'},
+                    'font_size': {'type': 'integer', 'minimum': 20, 'maximum': 80, 'description': 'Font size in px (20–80, default 40)'},
                 },
                 'required': ['title'],
             },

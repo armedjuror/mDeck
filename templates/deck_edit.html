@@ -99,15 +99,9 @@
           {% if deck.theme and deck.theme.slug == t.slug %}selected{% endif %}>{{ t.name }}</option>
         {% endfor %}
       </select>
-      <select class="theme-select" id="font-select">
-        {% for value, label in font_choices %}
-        <option value="{{ value }}" {% if deck.font == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-      <div class="deck-toggle" id="font-scale-toggle" title="Font size">
-        <button class="deck-toggle-btn{% if deck.font_size == 's' %} active{% endif %}" data-scale="s">S</button>
-        <button class="deck-toggle-btn{% if deck.font_size == 'm' or not deck.font_size %} active{% endif %}" data-scale="m">M</button>
-        <button class="deck-toggle-btn{% if deck.font_size == 'l' %} active{% endif %}" data-scale="l">L</button>
+      <div class="font-size-wrap" title="Font size">
+        <input type="range" id="font-size-range" min="24" max="64" step="2" value="{{ deck.font_size|default:40 }}">
+        <span id="font-size-label">{{ deck.font_size|default:40 }}px</span>
       </div>
       <div class="deck-toggle" id="surface-toggle" title="Background texture">
         <button class="deck-toggle-btn{% if deck.surface == 'blank' or not deck.surface %} active{% endif %}" data-surface="blank">&#9632;</button>
@@ -239,15 +233,17 @@
 
 <!-- ── Django config ── -->
 {{ deck.content|json_script:"deck-content" }}
-{{ deck_config_json|json_script:"deck-config" }}
+{{ deck_config|json_script:"deck-config" }}
+{{ themes_font_css|json_script:"themes-font-css" }}
 <script>
-  var DECK_SLUG    = "{{ deck.slug }}";
-  var SAVE_URL     = "{% url 'api_deck_save' deck.slug %}";
-  var AUTOSAVE_URL = "{% url 'api_deck_autosave' deck.slug %}";
-  var CSRF_TOKEN   = "{{ csrf_token }}";
-  var DECK_CONFIG  = JSON.parse(document.getElementById('deck-config').textContent);
+  var DECK_SLUG         = "{{ deck.slug }}";
+  var SAVE_URL          = "{% url 'api_deck_save' deck.slug %}";
+  var AUTOSAVE_URL      = "{% url 'api_deck_autosave' deck.slug %}";
+  var CSRF_TOKEN        = "{{ csrf_token }}";
+  var DECK_CONFIG       = JSON.parse(document.getElementById('deck-config').textContent);
+  var THEMES_FONT_CSS   = JSON.parse(document.getElementById('themes-font-css').textContent);
   // Backward-compat alias used by slideshow.js _computeBg()
-  var DECK_THEME   = DECK_CONFIG;
+  var DECK_THEME        = DECK_CONFIG;
 </script>
 
 <!-- ── Editor IIFE (editor-specific only — shared rendering lives in the static JS files) ── -->
@@ -258,41 +254,64 @@
 
   function applyRevealTheme(cfg) {
     if (!cfg) cfg = DECK_CONFIG;
-    var bg        = cfg.bgGradient || cfg.bg;
     var text      = cfg.text;
     var accent    = cfg.accent;
+    var accent2   = cfg.accent2      || accent;
     var codeBg    = cfg.codeBg;
     var hColor    = cfg.headingColor || accent;
     var rColor    = cfg.ruleColor    || codeBg;
-    var bodyF     = cfg.fontCss;           // deck-level body font override
+    var bodyF     = cfg.fontBodyCss;
     var headF     = cfg.fontHeadingCss || bodyF;
     var monoF     = cfg.fontMonoCss    || "'JetBrains Mono', monospace";
     var fontSize  = cfg.fontSize;
-    var bgFull    = _computeBg(cfg);       // includes surface overlay
+    var bgObj     = _computeBg(cfg);
+
+    // Apply background directly on the container element — inline !important beats all CSS cascade
+    var ssContainer = document.querySelector('#mode-slideshow .reveal-container');
+    if (ssContainer) {
+      ssContainer.style.setProperty('background-color', bgObj.color, 'important');
+      ssContainer.style.setProperty('background-image', bgObj.image, 'important');
+      ssContainer.style.setProperty('background-size', bgObj.size, 'important');
+      ssContainer.style.setProperty('background-repeat', 'repeat', 'important');
+    }
 
     var style = document.getElementById('theme-style');
     if (!style) { style = document.createElement('style'); style.id = 'theme-style'; }
     document.body.appendChild(style);
     style.textContent = [
-      '.reveal-viewport { background:' + bgFull + ' !important; }',
-      '.reveal { background:transparent !important; color:' + text + ' !important;' +
+      // Reveal's --r-background-color CSS variable is used by slide-background elements;
+      // set it transparent so our container background (gradient/pattern) shows through.
+      ':root { --r-background-color: transparent !important; }',
+      '.reveal .slide-background { background: transparent !important; }',
+      '.reveal { background-color:transparent !important; color:' + text + ' !important;' +
         ' font-family:' + bodyF + ' !important; font-size:' + fontSize + 'px !important; }',
       '.reveal *,.reveal .slides { font-family:' + bodyF + ' !important; }',
-      '.reveal h1,.reveal h2,.reveal h3,.reveal h4 { color:' + hColor + ' !important; font-family:' + headF + ' !important; }',
+      // Override Reveal's auto has-dark/has-light-background color injection
+      '.reveal section,.reveal .has-dark-background,.reveal .has-light-background { color:' + text + ' !important; }',
+      '.reveal h1,.reveal h2,.reveal h4 { color:' + hColor + ' !important; font-family:' + headF + ' !important; }',
+      '.reveal h3 { color:' + accent2 + ' !important; font-family:' + headF + ' !important; }',
       '.reveal p,.reveal li,.reveal td,.reveal th { color:' + text + ' !important; }',
       '.reveal strong { color:' + accent + ' !important; }',
+      '.reveal em { color:' + accent2 + ' !important; }',
+      '.reveal a { color:' + accent2 + ' !important; }',
       '.reveal .progress,.reveal .controls { color:' + accent + ' !important; }',
       '.reveal blockquote { background:' + codeBg + ' !important; border-left:3px solid ' + rColor + ' !important; color:' + text + ' !important; }',
       '.reveal td,.reveal th { color:' + text + ' !important; border-color:' + rColor + ' !important; }',
       '.reveal th { background:' + codeBg + ' !important; color:' + hColor + ' !important; }',
       '.reveal code,.reveal pre,.reveal .code-window { font-family:' + monoF + ' !important; }',
-      '.sp-slide { background:' + bgFull + '; color:' + text + '; font-family:' + bodyF + ' !important; font-size:' + fontSize + 'px; }',
+      // Preview — all !important to beat editor.css element-level selectors
+      '.sp-slide { background-color:' + bgObj.color + ' !important; background-image:' + bgObj.image + ' !important; background-size:' + bgObj.size + ' !important; color:' + text + ' !important; font-family:' + bodyF + ' !important; font-size:' + fontSize + 'px !important; }',
       '.sp-slide * { font-family:' + bodyF + ' !important; }',
-      '.sp-slide h1,.sp-slide h2,.sp-slide h3,.sp-slide h4 { color:' + hColor + ' !important; font-family:' + headF + ' !important; }',
+      '.sp-slide h1,.sp-slide h2,.sp-slide h4 { color:' + hColor + ' !important; font-family:' + headF + ' !important; }',
+      '.sp-slide h3 { color:' + accent2 + ' !important; font-family:' + headF + ' !important; }',
       '.sp-slide p,.sp-slide li { color:' + text + ' !important; }',
-      '.sp-slide blockquote { background:' + codeBg + '; border-left:3px solid ' + rColor + '; color:' + text + '; }',
-      '.sp-slide td,.sp-slide th { color:' + text + '; border-color:' + rColor + '; }',
-      '.sp-slide th { background:' + codeBg + '; color:' + hColor + '; }',
+      '.sp-slide strong { color:' + accent + ' !important; }',
+      '.sp-slide em { color:' + accent2 + ' !important; }',
+      '.sp-slide a { color:' + accent2 + ' !important; }',
+      '.sp-slide :not(.cw-pre)>code { color:' + accent + ' !important; background:' + codeBg + ' !important; }',
+      '.sp-slide blockquote { background:' + codeBg + ' !important; border-left:3px solid ' + rColor + ' !important; color:' + text + ' !important; }',
+      '.sp-slide td,.sp-slide th { color:' + text + ' !important; border-color:' + rColor + ' !important; }',
+      '.sp-slide th { background:' + codeBg + ' !important; color:' + hColor + ' !important; }',
       '.sp-slide code,.sp-slide pre,.sp-slide .code-window { font-family:' + monoF + ' !important; }',
     ].join('\n');
   }
@@ -367,8 +386,7 @@
       tags:        document.getElementById('meta-tags').value,
       category_id: document.getElementById('meta-category').value || null,
       theme:       document.getElementById('theme-select').value,
-      font:        document.getElementById('font-select').value,
-      font_size:   DECK_CONFIG.fontScale,
+      font_size:   DECK_CONFIG.fontSize,
       surface:     DECK_CONFIG.surface,
     };
     var btn = document.getElementById('btn-save-all');
@@ -638,15 +656,20 @@
 
   function renderPreview() {
     var md = (editorReady && editor) ? editor.getValue() : currentMarkdown;
-    var slides = splitSlides(md);
+    var slides = splitSlidesWithConfig(md);
     var previewEl = document.getElementById('split-preview');
     var savedScroll = previewEl.scrollTop;
     scrollLock = true;
     previewEl.innerHTML = slides.map(function (s, i) {
+      var bgStyle = '';
+      var bgUrl = s.config.background;
+      if (bgUrl) {
+        bgStyle = ' style="background-image:url(\'' + bgUrl.replace(/'/g, "\\'") + '\') !important;background-size:cover !important;background-position:center !important"';
+      }
       return '<div class="sp-wrap">' +
         '<div class="sp-num">Slide ' + (i + 1) + ' / ' + slides.length + '</div>' +
-        '<div class="sp-outer"><div class="sp-scale-wrap"><div class="sp-slide">' +
-        renderMd(s) +
+        '<div class="sp-outer"><div class="sp-scale-wrap"><div class="sp-slide"' + bgStyle + '>' +
+        renderMd(s.content) +
         '</div></div></div></div>';
     }).join('');
     scalePreviewSlides();
@@ -727,37 +750,30 @@
   }
 
   document.getElementById('theme-select').addEventListener('change', function () {
-    var opt = this.options[this.selectedIndex];
-    DECK_CONFIG.bg          = opt.dataset.bg;
-    DECK_CONFIG.text        = opt.dataset.text;
-    DECK_CONFIG.accent      = opt.dataset.accent;
-    DECK_CONFIG.codeBg      = opt.dataset.codeBg || DECK_CONFIG.codeBg;
-    DECK_CONFIG.bgGradient  = opt.dataset.bgGradient  || '';
-    DECK_CONFIG.headingColor= opt.dataset.headingColor || '';
-    DECK_CONFIG.accent2     = opt.dataset.accent2      || '';
-    DECK_CONFIG.ruleColor   = opt.dataset.ruleColor    || '';
+    var opt  = this.options[this.selectedIndex];
+    var slug = opt.value;
+    DECK_CONFIG.bg           = opt.dataset.bg;
+    DECK_CONFIG.text         = opt.dataset.text;
+    DECK_CONFIG.accent       = opt.dataset.accent;
+    DECK_CONFIG.codeBg       = opt.dataset.codeBg       || DECK_CONFIG.codeBg;
+    DECK_CONFIG.bgGradient   = opt.dataset.bgGradient   || '';
+    DECK_CONFIG.headingColor = opt.dataset.headingColor || '';
+    DECK_CONFIG.accent2      = opt.dataset.accent2      || '';
+    DECK_CONFIG.ruleColor    = opt.dataset.ruleColor    || '';
+    // Apply per-theme font CSS (served from the view so fonts are already loaded)
+    var tFonts = THEMES_FONT_CSS[slug] || {};
+    if (tFonts.fontHeadingCss) DECK_CONFIG.fontHeadingCss = tFonts.fontHeadingCss;
+    if (tFonts.fontBodyCss)    DECK_CONFIG.fontBodyCss    = tFonts.fontBodyCss;
+    if (tFonts.fontMonoCss)    DECK_CONFIG.fontMonoCss    = tFonts.fontMonoCss;
     applyRevealTheme(DECK_CONFIG);
     syncRevealAfterStyleChange();
     isDirty = true;
   });
 
-  document.getElementById('font-select').addEventListener('change', function () {
-    DECK_CONFIG.fontCss = FONT_CSS_MAP[this.value] || this.value;
-    applyRevealTheme(DECK_CONFIG);
-    syncRevealAfterStyleChange();
-    isDirty = true;
-  });
-
-  document.getElementById('font-scale-toggle').addEventListener('click', function (e) {
-    var btn = e.target.closest('.deck-toggle-btn');
-    if (!btn) return;
-    var scale = btn.dataset.scale;
-    if (!scale) return;
-    DECK_CONFIG.fontScale = scale;
-    var SCALE_PX = { s: 36, m: 40, l: 46 };
-    DECK_CONFIG.fontSize = SCALE_PX[scale] || 40;
-    this.querySelectorAll('.deck-toggle-btn').forEach(function (b) { b.classList.remove('active'); });
-    btn.classList.add('active');
+  document.getElementById('font-size-range').addEventListener('input', function () {
+    var sz = parseInt(this.value);
+    DECK_CONFIG.fontSize = sz;
+    document.getElementById('font-size-label').textContent = sz + 'px';
     applyRevealTheme(DECK_CONFIG);
     syncRevealAfterStyleChange();
     isDirty = true;

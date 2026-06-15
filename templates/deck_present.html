@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="{% static 'mdeck/favicon.svg' %}">
   <!-- Theme + font injection (applied after all CSS via end-of-body style) -->
   <style id="deck-theme-style">
-    body { margin: 0; overflow: hidden; background: {{ theme.bg }}; }
+    body { margin: 0; overflow: hidden; background: {{ theme.bg|default:'#0f0f0f' }}; }
   </style>
 
   {% if theme_font_url %}
@@ -75,7 +75,7 @@
 <script src="{% static 'mdeck/js/shortcuts.js' %}"></script>
 
 {{ deck.content|json_script:"deck-content" }}
-{{ deck_config_json|json_script:"deck-config" }}
+{{ deck_config|json_script:"deck-config" }}
 <script>
   var currentMarkdown = JSON.parse(document.getElementById('deck-content').textContent);
   var currentMode = 'slideshow';
@@ -86,32 +86,49 @@
 
   window.onRevealReady = function (reveal) {
     var cfg     = DECK_CONFIG;
-    var bg      = cfg.bgGradient || cfg.bg;
     var text    = cfg.text;
     var accent  = cfg.accent;
+    var accent2 = cfg.accent2      || accent;
     var codeBg  = cfg.codeBg;
     var hColor  = cfg.headingColor || accent;
     var rColor  = cfg.ruleColor    || codeBg;
-    var bodyF   = cfg.fontCss;
+    var bodyF   = cfg.fontBodyCss;
     var headF   = cfg.fontHeadingCss || bodyF;
     var monoF   = cfg.fontMonoCss    || "'JetBrains Mono', monospace";
     var sz      = cfg.fontSize;
-    var bgFull  = _computeBg(cfg);
+    var bgObj   = _computeBg(cfg);
+
+    // Apply background directly on the container — inline !important beats all CSS cascade
+    var container = reveal.getRevealElement().parentElement;
+    if (container) {
+      container.style.setProperty('background-color', bgObj.color, 'important');
+      container.style.setProperty('background-image', bgObj.image, 'important');
+      container.style.setProperty('background-size', bgObj.size, 'important');
+      container.style.setProperty('background-repeat', 'repeat', 'important');
+    }
 
     var style = document.getElementById('deck-reveal-style');
     if (!style) { style = document.createElement('style'); style.id = 'deck-reveal-style'; document.body.appendChild(style); }
     style.textContent = [
-      '.reveal-viewport { background:' + bgFull + ' !important; }',
-      '.reveal { background:transparent !important; color:' + text + ' !important;' +
+      // Reveal's --r-background-color CSS variable drives .slide-background fill;
+      // set it transparent so our container background (gradient/pattern) shows through.
+      ':root { --r-background-color: transparent !important; }',
+      '.reveal .slide-background { background: transparent !important; }',
+      '.reveal-viewport { background-color:' + bgObj.color + ' !important; background-image:' + bgObj.image + ' !important; background-size:' + bgObj.size + ' !important; background-repeat: repeat !important; }',
+      '.reveal { background-color:transparent !important; color:' + text + ' !important;' +
         ' font-family:' + bodyF + ' !important; font-size:' + sz + 'px !important; }',
       '.reveal *,.reveal .slides { font-family:' + bodyF + ' !important; }',
-      '.reveal h1,.reveal h2,.reveal h3,.reveal h4 { color:' + hColor + ' !important; font-family:' + headF + ' !important; }',
+      '.reveal section,.reveal .has-dark-background,.reveal .has-light-background { color:' + text + ' !important; }',
+      '.reveal h1,.reveal h2,.reveal h4 { color:' + hColor + ' !important; font-family:' + headF + ' !important; }',
+      '.reveal h3 { color:' + accent2 + ' !important; font-family:' + headF + ' !important; }',
       '.reveal p,.reveal li,.reveal td,.reveal th { color:' + text + ' !important; }',
       '.reveal strong { color:' + accent + ' !important; }',
+      '.reveal em { color:' + accent2 + ' !important; }',
       '.reveal .progress,.reveal .controls { color:' + accent + ' !important; }',
       '.reveal blockquote { background:' + codeBg + ' !important; border-left:3px solid ' + rColor + ' !important; color:' + text + ' !important; }',
       '.reveal td,.reveal th { color:' + text + ' !important; border-color:' + rColor + ' !important; }',
       '.reveal th { background:' + codeBg + ' !important; color:' + hColor + ' !important; }',
+      '.reveal a { color:' + accent2 + ' !important; }',
       '.reveal code,.reveal pre,.reveal .code-window { font-family:' + monoF + ' !important; }',
     ].join('\n');
     reveal.layout();

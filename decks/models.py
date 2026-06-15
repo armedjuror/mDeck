@@ -107,8 +107,6 @@ class Deck(models.Model):
         'Fraunces':       "'Fraunces', serif",
         'Outfit':         "'Outfit', sans-serif",
     }
-    FONT_SIZE_CHOICES = [('s', 'Small'), ('m', 'Medium'), ('l', 'Large')]
-    FONT_SCALE_PX    = {'s': 36, 'm': 40, 'l': 46}
     SURFACE_CHOICES  = [('blank', 'Blank'), ('dots', 'Dots'), ('rules', 'Rules')]
 
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='decks')
@@ -124,7 +122,7 @@ class Deck(models.Model):
         'Theme', null=True, blank=True, on_delete=models.SET_NULL, related_name='decks'
     )
     font = models.CharField(max_length=100, choices=FONT_CHOICES, default='JetBrains Mono')
-    font_size = models.CharField(max_length=1, choices=FONT_SIZE_CHOICES, default='m')
+    font_size = models.PositiveSmallIntegerField(default=40)
     surface   = models.CharField(max_length=8, choices=SURFACE_CHOICES, default='blank')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
     allow_copy = models.BooleanField(default=False)
@@ -142,7 +140,7 @@ class Deck(models.Model):
         return self.FONT_CSS_MAP.get(self.font, "'JetBrains Mono', monospace")
 
     def font_size_px(self):
-        return self.FONT_SCALE_PX.get(self.font_size, 40)
+        return self.font_size
 
     def tags_list(self):
         return [t.strip() for t in self.tags.split(',') if t.strip()]
