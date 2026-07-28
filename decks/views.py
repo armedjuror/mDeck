@@ -138,6 +138,11 @@ def index(request):
 
 @login_required
 def dashboard(request):
+    # Soft-route first-time users into onboarding. Never a hard block:
+    # skip/complete set the flag, and ?skip_onboarding=1 is an escape hatch.
+    if not request.user.profile.onboarding_completed and not request.GET.get('skip_onboarding'):
+        return redirect('onboarding')
+
     decks = request.user.decks.all()
 
     status_filter = request.GET.get('status', '')
@@ -561,3 +566,103 @@ def slide_template_download(request):
     response = HttpResponse(_SLIDE_TEMPLATE, content_type='text/plain; charset=utf-8')
     response['Content-Disposition'] = 'attachment; filename="slide-template.md"'
     return response
+
+
+# ── Onboarding ─────────────────────────────────────────────────────────────────
+
+def _onboarding_base_url(request):
+    """Base URL with the correct scheme (Cloudflare terminates TLS over HTTP).
+
+    Mirrors api._base_url but without the @require_GET wrapper so it is safe to
+    call from POST views.
+    """
+    host = request.build_absolute_uri('/').rstrip('/')
+    cf_visitor = request.META.get('HTTP_CF_VISITOR', '')
+    x_forwarded = request.META.get('HTTP_X_FORWARDED_PROTO', '')
+    if '"scheme":"https"' in cf_visitor or x_forwarded == 'https':
+        host = 'https://' + host.split('://', 1)[-1]
+    return host
+
+
+@login_required
+def onboarding(request):
+    p = request.user.profile
+    return render(request, 'onboarding.html', {
+        'onboarding_answers': p.onboarding_answers or {},
+        'onboarding_path': p.onboarding_path or '',
+        'onboarding_step': p.onboarding_step or 0,
+        'skill_md': p.skill_md or '',
+        'skill_source': p.skill_source or '',
+        'base_url': _onboarding_base_url(request),
+    })
+
+
+@login_required
+@require_POST
+def onboarding_save(request):
+    """Persist partial wizard progress so the flow is resumable."""
+    data = json.loads(request.body)
+    p = request.user.profile
+    if 'answers' in data and isinstance(data['answers'], dict):
+        p.onboarding_answers = data['answers']
+    if 'path' in data and data['path'] in ('automate', 'no_setup', ''):
+        p.onboarding_path = data['path']
+    if 'step' in data:
+        try:
+            p.onboarding_step = max(0, int(data['step']))
+        except (TypeError, ValueError):
+            pass
+    p.save(update_fields=['onboarding_answers', 'onboarding_path', 'onboarding_step'])
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def onboarding_generate_skill(request):
+    """Blocking: generate the tailored SKILL.md and persist it on the profile."""
+    from django.utils import timezone
+    from . import skillgen
+
+    data = json.loads(request.body)
+    p = request.user.profile
+    answers = data.get('answers') if isinstance(data.get('answers'), dict) else p.onboarding_answers
+    path = data.get('path') or p.onboarding_path or 'automate'
+
+    skill_md, source = skillgen.generate_skill_md(answers or {}, path, _onboarding_base_url(request))
+
+    p.onboarding_answers = answers or {}
+    p.onboarding_path = path if path in ('automate', 'no_setup') else 'automate'
+    p.skill_md = skill_md
+    p.skill_source = source
+    p.skill_generated_at = timezone.now()
+    p.save(update_fields=[
+        'onboarding_answers', 'onboarding_path',
+        'skill_md', 'skill_source', 'skill_generated_at',
+    ])
+    return JsonResponse({'ok': True, 'skill_md': skill_md, 'source': source})
+
+
+@login_required
+def onboarding_skill_download(request):
+    skill_md = request.user.profile.skill_md or ''
+    response = HttpResponse(skill_md, content_type='text/markdown; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="SKILL.md"'
+    return response
+
+
+@login_required
+@require_POST
+def onboarding_complete(request):
+    p = request.user.profile
+    p.onboarding_completed = True
+    p.save(update_fields=['onboarding_completed'])
+    return JsonResponse({'ok': True, 'redirect': '/dashboard/'})
+
+
+@login_required
+@require_POST
+def onboarding_skip(request):
+    p = request.user.profile
+    p.onboarding_completed = True
+    p.save(update_fields=['onboarding_completed'])
+    return JsonResponse({'ok': True, 'redirect': '/dashboard/'})

@@ -31,6 +31,14 @@ urlpatterns = [
     path('explore/<slug:slug>/present/', views.explore_present, name='explore_present'),
     path('explore/<slug:slug>/copy/', views.deck_copy, name='deck_copy'),
 
+    # ── Onboarding ────────────────────────────────────────────────────────────
+    path('onboarding/', views.onboarding, name='onboarding'),
+    path('onboarding/save/', views.onboarding_save, name='onboarding_save'),
+    path('onboarding/generate-skill/', views.onboarding_generate_skill, name='onboarding_generate_skill'),
+    path('onboarding/skill/download/', views.onboarding_skill_download, name='onboarding_skill_download'),
+    path('onboarding/complete/', views.onboarding_complete, name='onboarding_complete'),
+    path('onboarding/skip/', views.onboarding_skip, name='onboarding_skip'),
+
     # ── Profile ───────────────────────────────────────────────────────────────
     path('profile/', views.profile, name='profile'),
     path('profile/update/', views.profile_update, name='profile_update'),

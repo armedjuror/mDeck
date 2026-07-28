@@ -1,0 +1,497 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Get started{% endblock %}
+
+{% block extra_head %}
+<style>
+  .ob-wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  .ob-progress { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .ob-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 28px; }
+  .ob-bar span { display: block; height: 100%; background: var(--accent); transition: width .25s ease; }
+  .ob-step { display: none; }
+  .ob-step.active { display: block; }
+  .ob-step h1 { font-size: 24px; margin: 0 0 10px; }
+  .ob-step .ob-sub { color: var(--muted); font-size: 14px; line-height: 1.7; margin-bottom: 24px; }
+  .ob-field { margin-bottom: 22px; }
+  .ob-field label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+  .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ob-chip {
+    padding: 7px 14px; font-size: 13px; font-family: inherit; cursor: pointer;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .ob-chip.active { border-color: var(--accent); color: var(--accent); background: rgba(242,193,78,0.06); }
+  .ob-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 620px) { .ob-cards { grid-template-columns: 1fr; } }
+  .ob-card {
+    text-align: left; cursor: pointer; padding: 20px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .ob-card.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ob-card .ob-card-t { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .ob-card .ob-card-d { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .ob-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .ob-pre {
+    background: #111; border: 1px solid var(--border); padding: 16px; margin: 0;
+    font-size: 11px; font-family: var(--font-code); color: var(--text);
+    white-space: pre-wrap; word-break: break-word; line-height: 1.7;
+    max-height: 340px; overflow-y: auto; border-radius: var(--radius);
+  }
+  .ob-spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%; animation: ob-spin .7s linear infinite;
+    vertical-align: middle; margin-right: 6px;
+  }
+  @keyframes ob-spin { to { transform: rotate(360deg); } }
+  .ob-note { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .ob-guide h3 { font-size: 14px; margin: 20px 0 6px; }
+  .ob-guide p, .ob-guide li { font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .ob-hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+{{ onboarding_answers|json_script:"ob-answers-data" }}
+{{ skill_md|json_script:"ob-skill-data" }}
+<div class="ob-wrap">
+  <div class="ob-progress"><span id="ob-step-label">Step 1</span></div>
+  <div class="ob-bar"><span id="ob-bar-fill" style="width:0%"></span></div>
+
+  <!-- 1. Welcome -->
+  <section class="ob-step" data-key="welcome">
+    <h1>Welcome to mDeck 👋</h1>
+    <div class="ob-sub">
+      mDeck turns markdown into clean, editable slide decks — formulas, code, and structure stay exact.
+      This quick setup asks a few questions, then builds a personalised guide (a <code>SKILL.md</code>)
+      so your AI can make decks the way <em>you</em> teach. Takes about two minutes.
+    </div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost" id="ob-skip">Skip for now</button>
+      <button class="btn btn-primary ob-next">Get started →</button>
+    </div>
+  </section>
+
+  <!-- 2. About you -->
+  <section class="ob-step" data-key="about">
+    <h1>Tell us about your slides</h1>
+    <div class="ob-sub">This shapes the guide we generate. Nothing here is required — answer what's relevant.</div>
+
+    <div class="ob-field">
+      <label>What do you do?</label>
+      <div class="ob-chips" data-group="role">
+        <button class="ob-chip" data-value="Teacher">Teacher</button>
+        <button class="ob-chip" data-value="Lecturer / Professor">Lecturer</button>
+        <button class="ob-chip" data-value="Student">Student</button>
+        <button class="ob-chip" data-value="Trainer / Consultant">Trainer</button>
+        <button class="ob-chip" data-value="Developer / Engineer">Developer</button>
+        <button class="ob-chip" data-value="Researcher">Researcher</button>
+      </div>
+    </div>
+
+    <div class="ob-field">
+      <label>Subject / domain</label>
+      <input type="text" class="form-input" data-field="subject" placeholder="e.g. Class 11 Mathematics, Organic Chemistry, System Design" autocomplete="off">
+    </div>
+
+    <div class="ob-field">
+      <label>What will you turn into slides?</label>
+      <input type="text" class="form-input" data-field="primary_source" placeholder="e.g. textbook PDF, my lecture notes, research papers, a topic" autocomplete="off">
+    </div>
+
+    <div class="ob-field">
+      <label>Audience level</label>
+      <div class="ob-chips" data-group="audience">
+        <button class="ob-chip" data-value="School">School</button>
+        <button class="ob-chip" data-value="Higher secondary">Higher secondary</button>
+        <button class="ob-chip" data-value="Undergraduate">Undergraduate</button>
+        <button class="ob-chip" data-value="Professional">Professional</button>
+        <button class="ob-chip" data-value="Mixed / general">Mixed</button>
+      </div>
+    </div>
+
+    <div class="ob-field">
+      <label>How much detail?</label>
+      <div class="ob-chips" data-group="depth">
+        <button class="ob-chip" data-value="Comprehensive with steps">Comprehensive, step-by-step</button>
+        <button class="ob-chip" data-value="Brief and focused">Brief and focused</button>
+      </div>
+    </div>
+
+    <div class="ob-field">
+      <label>Tone / style</label>
+      <div class="ob-chips" data-group="tone">
+        <button class="ob-chip" data-value="Simple and intuitive">Simple &amp; intuitive</button>
+        <button class="ob-chip" data-value="Formal / academic">Formal</button>
+        <button class="ob-chip" data-value="Conversational">Conversational</button>
+        <button class="ob-chip" data-value="Exam-focused">Exam-focused</button>
+      </div>
+    </div>
+
+    <div class="ob-field">
+      <label>Language</label>
+      <input type="text" class="form-input" data-field="language" placeholder="English" autocomplete="off">
+    </div>
+
+    <div class="ob-field">
+      <label>What's hard about making slides? (pick any)</label>
+      <div class="ob-chips" data-group="challenges" data-multi="1">
+        <button class="ob-chip" data-value="Takes too long">Takes too long</button>
+        <button class="ob-chip" data-value="Getting formulas / LaTeX right">Formulas &amp; LaTeX</button>
+        <button class="ob-chip" data-value="Explaining clearly">Explaining clearly</button>
+        <button class="ob-chip" data-value="Structuring the content">Structuring content</button>
+        <button class="ob-chip" data-value="Prompting the AI well">Prompting AI well</button>
+        <button class="ob-chip" data-value="Consistency across decks">Consistency</button>
+      </div>
+    </div>
+
+    <div class="ob-field">
+      <label>Anything else about how you teach or what you need?</label>
+      <textarea class="form-textarea" rows="3" data-field="notes" placeholder="Optional — e.g. 'always include a worked example', 'my students struggle with proofs'"></textarea>
+    </div>
+
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary ob-next">Next →</button>
+    </div>
+  </section>
+
+  <!-- 3. Choose path -->
+  <section class="ob-step" data-key="path">
+    <h1>How do you want to use mDeck?</h1>
+    <div class="ob-sub">Both give you the same tailored guide — pick the setup that fits you.</div>
+    <div class="ob-cards">
+      <button class="ob-card" data-path="automate">
+        <div class="ob-card-t">⚡ Automate with Claude</div>
+        <div class="ob-card-d">Connect Claude to mDeck once (a skill + the MCP server). Then hand Claude a PDF and it writes the deck straight into your account. Best if you use Claude.</div>
+      </button>
+      <button class="ob-card" data-path="no_setup">
+        <div class="ob-card-t">📋 No setup — any AI</div>
+        <div class="ob-card-d">No connection needed. Paste the tailored guide + your material into any AI (ChatGPT, Gemini, Claude), then paste the markdown back into the mDeck editor.</div>
+      </button>
+    </div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary ob-next" id="ob-path-next" disabled>Next →</button>
+    </div>
+  </section>
+
+  <!-- 4. Generate skill -->
+  <section class="ob-step" data-key="generate">
+    <h1>Your tailored guide</h1>
+    <div class="ob-sub">
+      We'll generate a <code>SKILL.md</code> curated for your answers — the slide-format rules plus your
+      subject, depth, and tone. You can download it, edit it, and regenerate anytime from your profile.
+    </div>
+    <div id="ob-gen-before">
+      <button class="btn btn-primary" id="ob-generate">Generate my SKILL.md</button>
+    </div>
+    <div id="ob-gen-result" class="ob-hidden">
+      <div style="position:relative">
+        <pre id="ob-skill-output" class="ob-pre"></pre>
+        <button class="btn btn-ghost btn-sm" id="ob-copy-skill" style="position:absolute;top:8px;right:8px;font-size:10px">Copy</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+        <a href="{% url 'onboarding_skill_download' %}" class="btn btn-secondary" download>↓ Download SKILL.md</a>
+        <button class="btn btn-ghost" id="ob-regenerate">↻ Regenerate</button>
+      </div>
+      <div class="ob-note" id="ob-fallback-note"></div>
+    </div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary ob-next ob-hidden" id="ob-gen-next">Next →</button>
+    </div>
+  </section>
+
+  <!-- 5a. Install skill (automate) -->
+  <section class="ob-step" data-key="install">
+    <h1>Install the skill</h1>
+    <div class="ob-sub">Drop your <code>SKILL.md</code> where your Claude client looks for skills.</div>
+    <div class="ob-guide">
+      <h3>Claude Code</h3>
+      <p>Create a folder and put the file inside it:</p>
+      <pre class="ob-pre">~/.claude/skills/mdeck-slides/SKILL.md</pre>
+      <p>Claude Code auto-discovers it. In a project, use <code>.claude/skills/mdeck-slides/SKILL.md</code> instead.</p>
+      <h3>Claude Desktop / claude.ai</h3>
+      <p>Open <strong>Settings → Capabilities → Skills</strong> and upload the <code>SKILL.md</code> (or a folder containing it). Claude loads it automatically when you ask it to make slides.</p>
+    </div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary ob-next">Next →</button>
+    </div>
+  </section>
+
+  <!-- 5b. Connect MCP (automate) -->
+  <section class="ob-step" data-key="connect">
+    <h1>Connect Claude to mDeck</h1>
+    <div class="ob-sub">This lets Claude write decks straight into your account. Generate a key, then add the config to your Claude client.</div>
+
+    <div class="ob-field">
+      <button class="btn btn-secondary" id="ob-gen-key">+ Generate API key</button>
+      <div id="ob-key-banner" class="ob-hidden" style="background:rgba(242,193,78,0.08);border:1px solid var(--accent);border-radius:var(--radius);padding:14px;margin-top:12px;font-size:12px">
+        <div style="color:var(--accent);font-weight:600;margin-bottom:6px">Your API key (shown once — it's been filled into the config below):</div>
+        <code id="ob-key-value" style="word-break:break-all;color:var(--text);font-family:var(--font-code)"></code>
+      </div>
+    </div>
+
+    {% include '_connect_claude.html' %}
+
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary ob-next">Next →</button>
+    </div>
+  </section>
+
+  <!-- 5c. Use with any AI (no_setup) -->
+  <section class="ob-step" data-key="use">
+    <h1>Use it with any AI</h1>
+    <div class="ob-sub">No connection needed — the guide you generated is your prompt.</div>
+    <div class="ob-guide">
+      <ol style="padding-left:18px;line-height:2">
+        <li>Copy your <code>SKILL.md</code> (from the previous step) or download it.</li>
+        <li>Open your AI (ChatGPT, Gemini, or Claude). Paste it as custom/project instructions, or at the top of a new chat.</li>
+        <li>Attach or paste your source material — a chapter PDF, notes, or just a topic.</li>
+        <li>The AI outputs <strong>mDeck markdown</strong> (slides separated by <code>---</code>).</li>
+        <li>Copy that markdown, click <strong>+ New Deck</strong> in mDeck, and paste it into the editor.</li>
+      </ol>
+    </div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary ob-next">Next →</button>
+    </div>
+  </section>
+
+  <!-- 6. Editor & usage guide -->
+  <section class="ob-step" data-key="guide">
+    <h1>Using the mDeck editor</h1>
+    <div class="ob-sub">A two-minute tour of everything you'll touch.</div>
+    <div class="ob-guide">
+      <h3>Three modes</h3>
+      <p><strong>Edit</strong> — a markdown editor with a live split preview. <strong>Slideshow</strong> — present full-screen with a laser pointer and keyboard nav. <strong>PDF</strong> — one-click download.</p>
+
+      <h3>How a slide is structured</h3>
+      <p>Every deck is one markdown document. Slides are separated by <code>---</code> on its own line (blank lines around it). Each slide starts with <code>## Title</code>:</p>
+      <pre class="ob-pre">## Slide Title
+### Optional subtitle
+
+- A bullet point
+- Inline math: $E = mc^2$
+
+---
+
+## Next Slide
+
+Block math:
+
+$$
+\int_0^\infty e^{-x}\,dx = 1
+$$</pre>
+      <p>Math uses KaTeX (<code>$...$</code> inline, <code>$$...$$</code> block). Fenced code blocks with a language tag get syntax highlighting. To edit a slide, just change the text — no need to regenerate anything.</p>
+
+      <h3>Categories &amp; publishing</h3>
+      <p>Organise decks into a nested category tree from <strong>Categories</strong>. Keep a deck private (Draft), or publish it to the public gallery and optionally allow others to copy it.</p>
+    </div>
+    <div class="ob-nav">
+      <button class="btn btn-ghost ob-back">← Back</button>
+      <button class="btn btn-primary" id="ob-finish">Finish → Dashboard</button>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  var CSRF_TOKEN = "{{ csrf_token }}";
+  var SAVE_URL = "{% url 'onboarding_save' %}";
+  var GEN_URL = "{% url 'onboarding_generate_skill' %}";
+  var COMPLETE_URL = "{% url 'onboarding_complete' %}";
+  var SKIP_URL = "{% url 'onboarding_skip' %}";
+  var KEY_URL = "{% url 'api_key_generate' %}";
+
+  var answers = {};
+  try { answers = JSON.parse(document.getElementById('ob-answers-data').textContent) || {}; } catch (e) { answers = {}; }
+  if (typeof answers !== 'object' || answers === null) answers = {};
+
+  var skillGenerated = {{ skill_md|yesno:"true,false" }};
+
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+      body: JSON.stringify(body || {}),
+    });
+  }
+
+  // ── Step model ──────────────────────────────────────────────────────────────
+  function computeSteps() {
+    var base = ['welcome', 'about', 'path'];
+    if (answers.path === 'automate') return base.concat(['generate', 'install', 'connect', 'guide']);
+    if (answers.path === 'no_setup') return base.concat(['generate', 'use', 'guide']);
+    return base;
+  }
+
+  var current = 0;
+  var sections = {};
+  document.querySelectorAll('.ob-step').forEach(function (s) { sections[s.dataset.key] = s; });
+
+  function render() {
+    var steps = computeSteps();
+    if (current >= steps.length) current = steps.length - 1;
+    var key = steps[current];
+    Object.keys(sections).forEach(function (k) { sections[k].classList.toggle('active', k === key); });
+    document.getElementById('ob-step-label').textContent = 'Step ' + (current + 1) + ' of ' + steps.length;
+    document.getElementById('ob-bar-fill').style.width = Math.round((current + 1) / steps.length * 100) + '%';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function saveProgress() {
+    post(SAVE_URL, { answers: answers, path: answers.path || '', step: current });
+  }
+
+  function goNext() {
+    var steps = computeSteps();
+    if (current < steps.length - 1) { current++; render(); saveProgress(); }
+  }
+  function goBack() { if (current > 0) { current--; render(); saveProgress(); } }
+
+  document.querySelectorAll('.ob-next').forEach(function (b) { b.addEventListener('click', goNext); });
+  document.querySelectorAll('.ob-back').forEach(function (b) { b.addEventListener('click', goBack); });
+
+  // ── Chips ───────────────────────────────────────────────────────────────────
+  document.querySelectorAll('.ob-chips').forEach(function (group) {
+    var key = group.dataset.group;
+    var multi = group.dataset.multi === '1';
+    group.querySelectorAll('.ob-chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var val = chip.dataset.value;
+        if (multi) {
+          var arr = Array.isArray(answers[key]) ? answers[key] : [];
+          var i = arr.indexOf(val);
+          if (i >= 0) { arr.splice(i, 1); chip.classList.remove('active'); }
+          else { arr.push(val); chip.classList.add('active'); }
+          answers[key] = arr;
+        } else {
+          var wasActive = chip.classList.contains('active');
+          group.querySelectorAll('.ob-chip').forEach(function (c) { c.classList.remove('active'); });
+          if (wasActive) { delete answers[key]; }
+          else { chip.classList.add('active'); answers[key] = val; }
+        }
+      });
+    });
+  });
+
+  // ── Text fields ─────────────────────────────────────────────────────────────
+  document.querySelectorAll('[data-field]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var v = el.value.trim();
+      if (v) answers[el.dataset.field] = v; else delete answers[el.dataset.field];
+    });
+  });
+
+  // ── Path cards ──────────────────────────────────────────────────────────────
+  document.querySelectorAll('.ob-card').forEach(function (card) {
+    card.addEventListener('click', function () {
+      document.querySelectorAll('.ob-card').forEach(function (c) { c.classList.remove('active'); });
+      card.classList.add('active');
+      answers.path = card.dataset.path;
+      document.getElementById('ob-path-next').disabled = false;
+    });
+  });
+
+  // ── Seed from saved answers (resume / re-run) ───────────────────────────────
+  function seed() {
+    Object.keys(answers).forEach(function (key) {
+      var val = answers[key];
+      document.querySelectorAll('.ob-chips[data-group="' + key + '"] .ob-chip').forEach(function (chip) {
+        var on = Array.isArray(val) ? val.indexOf(chip.dataset.value) >= 0 : chip.dataset.value === val;
+        chip.classList.toggle('active', on);
+      });
+      var field = document.querySelector('[data-field="' + key + '"]');
+      if (field && typeof val === 'string') field.value = val;
+    });
+    if (answers.path) {
+      var card = document.querySelector('.ob-card[data-path="' + answers.path + '"]');
+      if (card) card.classList.add('active');
+      var pn = document.getElementById('ob-path-next');
+      if (pn) pn.disabled = false;
+    }
+  }
+
+  // ── Generate skill ──────────────────────────────────────────────────────────
+  function showSkill(md, source) {
+    document.getElementById('ob-skill-output').textContent = md;
+    document.getElementById('ob-gen-before').classList.add('ob-hidden');
+    document.getElementById('ob-gen-result').classList.remove('ob-hidden');
+    document.getElementById('ob-gen-next').classList.remove('ob-hidden');
+    var note = document.getElementById('ob-fallback-note');
+    note.textContent = source === 'fallback'
+      ? 'Generated from a template. (Add an ANTHROPIC_API_KEY on the server for AI-personalised guides.)'
+      : '';
+    skillGenerated = true;
+  }
+
+  function runGenerate(btn) {
+    var label = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="ob-spinner"></span>Generating…';
+    post(GEN_URL, { answers: answers, path: answers.path || 'automate' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        btn.disabled = false; btn.innerHTML = label;
+        if (data.ok) showSkill(data.skill_md, data.source);
+        else showToast('Generation failed');
+      })
+      .catch(function () { btn.disabled = false; btn.innerHTML = label; showToast('Generation failed'); });
+  }
+
+  document.getElementById('ob-generate').addEventListener('click', function () { runGenerate(this); });
+  document.getElementById('ob-regenerate').addEventListener('click', function () { runGenerate(this); });
+
+  document.getElementById('ob-copy-skill').addEventListener('click', function () {
+    var text = document.getElementById('ob-skill-output').textContent;
+    navigator.clipboard.writeText(text).then(function () { showToast('Copied!'); });
+  });
+
+  // Pre-load a persisted skill (resume / re-run)
+  var SKILL_SOURCE = "{{ skill_source }}";
+  (function () {
+    var el = document.getElementById('ob-skill-data');
+    if (!el) return;
+    var saved = '';
+    try { saved = JSON.parse(el.textContent) || ''; } catch (e) { saved = ''; }
+    if (saved && saved.trim()) showSkill(saved, SKILL_SOURCE);
+  })();
+
+  // ── Generate API key (connect step) ─────────────────────────────────────────
+  document.getElementById('ob-gen-key').addEventListener('click', function () {
+    var btn = this; btn.disabled = true;
+    post(KEY_URL, { name: 'Onboarding' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        btn.disabled = false;
+        if (data.ok) {
+          document.getElementById('ob-key-value').textContent = data.key;
+          document.getElementById('ob-key-banner').classList.remove('ob-hidden');
+          if (typeof fillKeyInSnippets === 'function') fillKeyInSnippets(data.key);
+        }
+      })
+      .catch(function () { btn.disabled = false; showToast('Could not generate key'); });
+  });
+
+  // ── Skip / Finish ───────────────────────────────────────────────────────────
+  document.getElementById('ob-skip').addEventListener('click', function () {
+    post(SKIP_URL, {}).then(function (r) { return r.json(); })
+      .then(function (data) { window.location.href = data.redirect || '/dashboard/'; });
+  });
+  document.getElementById('ob-finish').addEventListener('click', function () {
+    post(COMPLETE_URL, {}).then(function (r) { return r.json(); })
+      .then(function (data) { window.location.href = data.redirect || '/dashboard/'; });
+  });
+
+  // ── Init ────────────────────────────────────────────────────────────────────
+  seed();
+  current = Math.min({{ onboarding_step|default:0 }}, computeSteps().length - 1);
+  if (current < 0) current = 0;
+  render();
+</script>
+{% endblock %}

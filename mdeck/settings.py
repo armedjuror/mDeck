@@ -98,6 +98,11 @@ ACCOUNT_FORMS = {'signup': 'decks.forms.CustomSignupForm'}
 ACCOUNT_RATE_LIMITS = False
 ACCOUNT_EMAIL_SUBJECT_PREFIX = ''
 
+# ── AI / Anthropic (tailored SKILL.md generation) ─────────────────────────────
+# Leave ANTHROPIC_API_KEY blank to use the deterministic template fallback.
+ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')
+ANTHROPIC_MODEL   = config('ANTHROPIC_MODEL', default='claude-opus-4-8')
+
 # ── Email / Resend ────────────────────────────────────────────────────────────
 RESEND_API_KEY = config('RESEND_API_KEY', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='mDeck <noreply@mdeck.dev>')

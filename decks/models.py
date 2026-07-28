@@ -28,6 +28,15 @@ class Profile(models.Model):
     avatar_url = models.URLField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # ── Onboarding ───────────────────────────────────────────────────────────────
+    onboarding_completed = models.BooleanField(default=False)
+    onboarding_answers   = models.JSONField(default=dict, blank=True)   # chip + free-text answers
+    onboarding_path      = models.CharField(max_length=20, blank=True)  # 'automate' | 'no_setup' | ''
+    onboarding_step      = models.PositiveSmallIntegerField(default=0)  # resume point
+    skill_md             = models.TextField(blank=True)                 # persisted generated SKILL.md
+    skill_source         = models.CharField(max_length=12, blank=True)  # 'api' | 'fallback'
+    skill_generated_at   = models.DateTimeField(null=True, blank=True)
+
     def __str__(self):
         return f'{self.user.email} profile'
 
@@ -214,7 +223,7 @@ class APIKey(models.Model):
 
 
 class OAuthApp(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='oauth_apps')
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, related_name='oauth_apps')
     name = models.CharField(max_length=100)
     client_id = models.CharField(max_length=80, unique=True)
     client_secret_hash = models.CharField(max_length=128)
