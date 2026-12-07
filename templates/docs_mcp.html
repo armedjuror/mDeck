@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+
+{% block title %}MCP Server Docs{% endblock %}
+
+{% block seo_meta %}
+<meta name="description" content="Connect Claude to mDeck over MCP. Create, read and update markdown slide decks from Claude.ai, Claude Desktop or Claude Code.">
+<link rel="canonical" href="https://mdeck.dev/docs/mcp/">
+{% endblock %}
+
+{% block content %}
+<div class="doc-layout">
+
+  <aside class="doc-toc">
+    <div class="doc-toc-title">On this page</div>
+    <a href="#overview">Overview</a>
+    <a href="#connect">Connect</a>
+    <a href="#auth">Authentication</a>
+    <a href="#tools">Tools</a>
+    <a href="#prompts">Prompts</a>
+    <a href="#format">Deck format</a>
+    <a href="#examples">Examples</a>
+    <a href="#behaviour">Behaviour &amp; limits</a>
+    <a href="#disconnect">Disconnect</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#support">Support</a>
+  </aside>
+
+  <article class="prose">
+    <div class="eyebrow">Docs · MCP</div>
+    <h1>mDeck MCP server</h1>
+    <p class="lede">Let Claude write your slides. The mDeck connector gives Claude six tools to list, read, create and edit markdown slide decks in your mDeck account.</p>
+    <p class="meta">Server URL: <code>{{ base_url }}/api/mcp/</code> · Transport: Streamable HTTP · Auth: OAuth 2.0</p>
+
+    <!-- ── Overview ─────────────────────────────────────────────── -->
+    <h2 id="overview">Overview</h2>
+    <p>mDeck turns markdown into Reveal.js slideshows with KaTeX math and syntax-highlighted code. Every deck is plain text, so Claude can write and fix it the same way you would.</p>
+    <p>With the connector you can ask Claude to:</p>
+    <ul>
+      <li>turn a PDF, chapter, article or set of notes into a deck;</li>
+      <li>add slides to a deck you already have;</li>
+      <li>read a deck back and fix a formula, restructure it or change its theme;</li>
+      <li>find a deck by listing what's in your account and your categories.</li>
+    </ul>
+    <p>Claude only sees decks in the account you sign in with. It cannot read other users' decks, publish your decks to the gallery, or delete anything.</p>
+
+    <!-- ── Connect ──────────────────────────────────────────────── -->
+    <h2 id="connect">Connect</h2>
+    <p>You need a free mDeck account. <a href="{% url 'account_signup' %}">Sign up</a> first if you don't have one.</p>
+
+    <h3>Claude.ai and Claude Desktop</h3>
+    <ol>
+      <li>Open <strong>Settings → Connectors</strong> in Claude.</li>
+      <li>Find <strong>mDeck</strong> in the directory and click <strong>Connect</strong>. If it isn't listed for you, choose <strong>Add custom connector</strong> and enter <code>{{ base_url }}/api/mcp/</code>. Leave the client ID and secret fields empty.</li>
+      <li>You're sent to mDeck. Sign in, check the request, and click <strong>Approve</strong>.</li>
+      <li>Back in Claude, turn the connector on for a chat from the tools menu.</li>
+    </ol>
+
+    <h3>Claude Code</h3>
+    <p>Add the server, then run <code>/mcp</code> inside Claude Code and pick <strong>mdeck</strong> to sign in through your browser:</p>
+<pre><code>claude mcp add --transport http mdeck {{ base_url }}/api/mcp/</code></pre>
+    <p>If you'd rather use an API key (handy for scripts and CI), generate one on your <a href="{% url 'profile' %}">Profile</a> and pass it as a header:</p>
+<pre><code>claude mcp add --transport http mdeck {{ base_url }}/api/mcp/ \
+  --header "Authorization: Bearer YOUR_API_KEY"</code></pre>
+
+    <h3>Other MCP clients</h3>
+    <p>Any client that speaks MCP over Streamable HTTP works. Point it at <code>{{ base_url }}/api/mcp/</code>. Clients that support OAuth discover everything automatically; others can send an API key as <code>Authorization: Bearer …</code>.</p>
+<pre><code>{
+  "mcpServers": {
+    "mdeck": {
+      "type": "http",
+      "url": "{{ base_url }}/api/mcp/",
+      "headers": { "Authorization": "Bearer YOUR_API_KEY" }
+    }
+  }
+}</code></pre>
+
+    <!-- ── Auth ─────────────────────────────────────────────────── -->
+    <h2 id="auth">Authentication</h2>
+    <p>mDeck runs its own OAuth 2.0 authorization server. You don't need to create an app or copy credentials for Claude.</p>
+    <table>
+      <tr><th>Item</th><th>Value</th></tr>
+      <tr><td>Flow</td><td>Authorization code with PKCE (<code>S256</code>)</td></tr>
+      <tr><td>Client registration</td><td>Dynamic (RFC 7591) at <code>/oauth/register/</code></td></tr>
+      <tr><td>Scope</td><td><code>mcp</code>: read and write your own decks and categories</td></tr>
+      <tr><td>Discovery</td><td><code>/.well-known/oauth-authorization-server</code> and <code>/.well-known/oauth-protected-resource</code></td></tr>
+      <tr><td>Endpoints</td><td><code>/oauth/authorize/</code> · <code>/oauth/token/</code></td></tr>
+      <tr><td>Alternative</td><td>Personal API key from your Profile, sent as a Bearer token</td></tr>
+    </table>
+    <p>Tokens are stored on our side only as SHA-256 hashes. Authorization codes expire after five minutes and are single-use.</p>
+
+    <!-- ── Tools ────────────────────────────────────────────────── -->
+    <h2 id="tools">Tools</h2>
+    <p>All tools act only on the signed-in user's data. Results come back as JSON text.</p>
+
+    <h3><code>list_decks</code> <span class="tag tag-read">read-only</span></h3>
+    <p>Lists every deck you own with its title, slug, status, theme, tags and last update. No arguments.</p>
+
+    <h3><code>get_deck</code> <span class="tag tag-read">read-only</span></h3>
+    <p>Returns one deck's full markdown plus metadata: title, theme, category, tags, status and slide count.</p>
+    <table>
+      <tr><th>Argument</th><th>Type</th><th></th><th>Notes</th></tr>
+      <tr><td><code>slug</code></td><td>string</td><td>required</td><td>The deck's slug, e.g. <code>relations-and-functions</code></td></tr>
+    </table>
+
+    <h3><code>create_deck</code> <span class="tag tag-write">write</span></h3>
+    <p>Creates a new deck. It starts as a private draft and returns its slug plus edit and present URLs.</p>
+    <table>
+      <tr><th>Argument</th><th>Type</th><th></th><th>Notes</th></tr>
+      <tr><td><code>title</code></td><td>string</td><td>required</td><td></td></tr>
+      <tr><td><code>content</code></td><td>string</td><td>optional</td><td>Full deck markdown; slides separated by <code>---</code></td></tr>
+      <tr><td><code>theme</code></td><td>enum</td><td>optional</td><td><code>dark</code> (default), <code>chalk</code>, <code>sepia</code>, <code>ocean</code>, <code>paper</code>, <code>forest</code></td></tr>
+      <tr><td><code>tags</code></td><td>string</td><td>optional</td><td>Comma-separated</td></tr>
+      <tr><td><code>category</code></td><td>string</td><td>optional</td><td>Name of one of your existing categories</td></tr>
+      <tr><td><code>surface</code></td><td>enum</td><td>optional</td><td><code>blank</code>, <code>dots</code>, <code>rules</code></td></tr>
+      <tr><td><code>font_size</code></td><td>integer</td><td>optional</td><td>20–80 px, default 40</td></tr>
+    </table>
+
+    <h3><code>update_deck</code> <span class="tag tag-destructive">overwrites</span></h3>
+    <p>Changes an existing deck. Passing <code>content</code> <strong>replaces the whole deck</strong>, so Claude should call <code>get_deck</code> first and send back the full edited text. Earlier versions stay in your deck history (see <a href="#behaviour">limits</a>).</p>
+    <table>
+      <tr><th>Argument</th><th>Type</th><th></th><th>Notes</th></tr>
+      <tr><td><code>slug</code></td><td>string</td><td>required</td><td></td></tr>
+      <tr><td><code>content</code></td><td>string</td><td>optional</td><td>New full markdown</td></tr>
+      <tr><td><code>title</code></td><td>string</td><td>optional</td><td></td></tr>
+      <tr><td><code>tags</code></td><td>string</td><td>optional</td><td></td></tr>
+      <tr><td><code>theme</code></td><td>string</td><td>optional</td><td>One of the theme names above</td></tr>
+    </table>
+
+    <h3><code>append_slide</code> <span class="tag tag-write">write</span></h3>
+    <p>Adds one slide to the end of a deck. Returns the new slide count.</p>
+    <table>
+      <tr><th>Argument</th><th>Type</th><th></th><th>Notes</th></tr>
+      <tr><td><code>slug</code></td><td>string</td><td>required</td><td></td></tr>
+      <tr><td><code>slide_content</code></td><td>string</td><td>required</td><td>Markdown for one slide, without the <code>---</code> separator</td></tr>
+    </table>
+
+    <h3><code>list_categories</code> <span class="tag tag-read">read-only</span></h3>
+    <p>Returns your categories as a nested tree, so Claude can file a new deck in the right place. No arguments.</p>
+
+    <!-- ── Prompts ──────────────────────────────────────────────── -->
+    <h2 id="prompts">Prompts</h2>
+    <p><code>resource_to_slides</code> takes one argument, <code>resource</code> (pasted text or a description of an attached file). It gives Claude mDeck's full formatting rules for turning that material into a deck that sticks strictly to the source. In Claude, pick it from the connector's prompt list.</p>
+
+    <!-- ── Format ───────────────────────────────────────────────── -->
+    <h2 id="format">Deck format</h2>
+    <p>Claude receives these rules automatically when it connects. They're here so you know what to expect.</p>
+<pre><code>## Slide title
+### Optional subtitle
+
+- Bullets, **bold**, *italic*, `code`
+- Inline math: $E = mc^2$
+
+---
+
+bg: https://example.com/photo.jpg
+reveal: incremental
+
+## A slide with frontmatter
+
+$$\int_0^\infty e^{-x}\,dx = 1$$</code></pre>
+    <ul>
+      <li>Slides are split by a line containing only <code>---</code>, with a blank line on each side.</li>
+      <li>Start each slide with an <code>##</code> heading.</li>
+      <li>Optional per-slide settings go at the very top of a slide: <code>bg</code> (background image URL) and <code>reveal: incremental</code>.</li>
+      <li>Fenced code blocks with a language tag, tables, block quotes and KaTeX math are all supported.</li>
+    </ul>
+
+    <!-- ── Examples ─────────────────────────────────────────────── -->
+    <h2 id="examples">Examples</h2>
+
+    <h3>1 · Make a deck from a document</h3>
+    <div class="callout"><strong>You:</strong> Here's chapter 3 of my class 12 maths textbook (PDF attached). Make an mDeck deck from it in the chalk theme, file it under “Class 12”, one theorem per slide.</div>
+    <p>Claude calls <code>list_categories</code> to find “Class 12”, writes the markdown, then calls <code>create_deck</code> with <code>theme: "chalk"</code> and that category. It replies with a link to <code>/deck/&lt;slug&gt;/present/</code>.</p>
+
+    <h3>2 · Add to an existing deck</h3>
+    <div class="callout"><strong>You:</strong> Add a summary slide and a slide with three practice questions to my “Relations and Functions” deck.</div>
+    <p>Claude calls <code>list_decks</code> to find the slug, then <code>append_slide</code> twice.</p>
+
+    <h3>3 · Fix and restyle a deck</h3>
+    <div class="callout"><strong>You:</strong> In my Kubernetes intro deck, the YAML on slide 4 is missing the <code>apiVersion</code> line. Fix it and switch the deck to the ocean theme.</div>
+    <p>Claude calls <code>get_deck</code>, edits slide 4 in the markdown, then calls <code>update_deck</code> with the full corrected <code>content</code> and <code>theme: "ocean"</code>.</p>
+
+    <h3>4 · Review what you have</h3>
+    <div class="callout"><strong>You:</strong> Which of my mDeck decks are still drafts, and which haven't I touched in a month?</div>
+    <p>Claude calls <code>list_decks</code> and reads the <code>status</code> and <code>updated_at</code> fields. Nothing is changed.</p>
+
+    <!-- ── Behaviour ────────────────────────────────────────────── -->
+    <h2 id="behaviour">Behaviour &amp; limits</h2>
+    <ul>
+      <li><strong>Private by default.</strong> Decks created through MCP are drafts that only you can see. Publishing to the public gallery is done by you on mdeck.dev, never by the connector.</li>
+      <li><strong>No deletes.</strong> The connector cannot delete decks or categories.</li>
+      <li><strong>Version history.</strong> Every create, update and append saves a snapshot. mDeck keeps the 20 most recent snapshots per deck.</li>
+      <li><strong>Categories.</strong> <code>create_deck</code> files into an existing category by name. It doesn't create new categories; a name that doesn't match is ignored.</li>
+      <li><strong>Images.</strong> Slides reference images by URL (<code>bg:</code> or markdown image syntax). The connector doesn't upload files.</li>
+      <li><strong>Protocol.</strong> MCP versions <code>2025-03-26</code> and <code>2024-11-05</code>. Tools and prompts only; no server-sent events.</li>
+    </ul>
+
+    <!-- ── Disconnect ───────────────────────────────────────────── -->
+    <h2 id="disconnect">Disconnect</h2>
+    <ul>
+      <li><strong>Claude.ai / Desktop:</strong> Settings → Connectors → mDeck → Disconnect.</li>
+      <li><strong>Claude Code:</strong> <code>claude mcp remove mdeck</code>.</li>
+      <li><strong>API keys:</strong> revoke them on your <a href="{% url 'profile' %}">Profile</a>. A revoked key stops working right away.</li>
+    </ul>
+    <p>To have every OAuth token for your account revoked on our side as well, email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+
+    <!-- ── Troubleshooting ──────────────────────────────────────── -->
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <table>
+      <tr><th>Symptom</th><th>Fix</th></tr>
+      <tr><td><code>401 Unauthorized</code></td><td>The token or API key is missing, revoked or mistyped. Reconnect, or generate a new key.</td></tr>
+      <tr><td>“Not found” on <code>get_deck</code> / <code>update_deck</code></td><td>The slug is wrong or the deck belongs to another account. Ask Claude to run <code>list_decks</code> first.</td></tr>
+      <tr><td>Sign-in page loops or never returns to Claude</td><td>Make sure you've verified your email on mDeck, allow cookies for mdeck.dev, then try connecting again.</td></tr>
+      <tr><td>Math shows as raw <code>$…$</code></td><td>Check for a stray <code>;</code> right after a closing <code>$</code>, or move complex expressions into a <code>$$…$$</code> block.</td></tr>
+      <tr><td>A slide merged into the one before it</td><td>The <code>---</code> separator needs a blank line above and below it.</td></tr>
+    </table>
+
+    <!-- ── Support ──────────────────────────────────────────────── -->
+    <h2 id="support">Support</h2>
+    <p>Open an issue on <a href="https://github.com/armedjuror/mDeck/issues" target="_blank" rel="noopener">GitHub</a> or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. mDeck is open source under the MIT License, so you can also read exactly what the server does in <code>decks/api.py</code>.</p>
+    <p>See the <a href="{% url 'privacy' %}">Privacy Policy</a> for what data the connector handles.</p>
+  </article>
+</div>
+{% endblock %}

@@ -7,6 +7,10 @@ urlpatterns = [
     # ── Public / auth ──────────────────────────────────────────────────────────
     path('', views.index, name='index'),
     path('favicon.ico', RedirectView.as_view(url='/static/mdeck/favicon.ico', permanent=True)),
+    # ── Docs / legal ────────────────────────────────────────────────────────────
+    path('docs/mcp/', views.mcp_docs, name='mcp_docs'),
+    path('privacy/', views.privacy, name='privacy'),
+
     # ── Dashboard ──────────────────────────────────────────────────────────────
     path('dashboard/', views.dashboard, name='dashboard'),
 

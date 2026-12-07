@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
 from django.core.paginator import Paginator
@@ -127,6 +128,20 @@ def _theme_config(deck, theme):
 
 
 # ── Index ─────────────────────────────────────────────────────────────────────
+
+def mcp_docs(request):
+    return render(request, 'docs_mcp.html', {
+        'base_url': 'https://mdeck.dev',
+        'contact_email': settings.CONTACT_EMAIL,
+    })
+
+
+def privacy(request):
+    return render(request, 'privacy.html', {
+        'contact_email': settings.CONTACT_EMAIL,
+        'effective_date': settings.PRIVACY_EFFECTIVE_DATE,
+    })
+
 
 def index(request):
     if request.user.is_authenticated:
