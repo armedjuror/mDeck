@@ -105,7 +105,7 @@ ANTHROPIC_MODEL   = config('ANTHROPIC_MODEL', default='claude-opus-4-8')
 
 # ── Legal / contact ───────────────────────────────────────────────────────────
 # Shown on /privacy/ and /docs/mcp/ as the address for privacy and support requests.
-CONTACT_EMAIL = config('CONTACT_EMAIL', default='privacy@mdeck.dev')
+CONTACT_EMAIL = config('CONTACT_EMAIL', default='armedjuror@gmail.com')
 PRIVACY_EFFECTIVE_DATE = config('PRIVACY_EFFECTIVE_DATE', default='8 December 2026')
 
 # ── Email / Resend ────────────────────────────────────────────────────────────
