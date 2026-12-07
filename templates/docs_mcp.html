@@ -126,8 +126,8 @@
       <tr><td><code>theme</code></td><td>string</td><td>optional</td><td>One of the theme names above</td></tr>
     </table>
 
-    <h3><code>append_slide</code> <span class="tag tag-write">write</span></h3>
-    <p>Adds one slide to the end of a deck. Returns the new slide count.</p>
+    <h3><code>append_slide</code> <span class="tag tag-destructive">modifies deck</span></h3>
+    <p>Adds one slide to the end of an existing deck and leaves the other slides alone. Returns the new slide count.</p>
     <table>
       <tr><th>Argument</th><th>Type</th><th></th><th>Notes</th></tr>
       <tr><td><code>slug</code></td><td>string</td><td>required</td><td></td></tr>
@@ -190,7 +190,8 @@ $$\int_0^\infty e^{-x}\,dx = 1$$</code></pre>
       <li><strong>Private by default.</strong> Decks created through MCP are drafts that only you can see. Publishing to the public gallery is done by you on mdeck.dev, never by the connector.</li>
       <li><strong>No deletes.</strong> The connector cannot delete decks or categories.</li>
       <li><strong>Version history.</strong> Every create, update and append saves a snapshot. mDeck keeps the 20 most recent snapshots per deck.</li>
-      <li><strong>Categories.</strong> <code>create_deck</code> files into an existing category by name. It doesn't create new categories; a name that doesn't match is ignored.</li>
+      <li><strong>Categories.</strong> <code>create_deck</code> files into an existing category by name, ignoring case. It doesn't create categories; an unknown name returns an error listing your categories.</li>
+      <li><strong>Errors.</strong> A wrong slug, theme, category, surface or font size returns a clear message (for example <code>Deck 'my-deck' not found</code>) as a tool error that Claude can read and correct. Nothing is changed when a call fails.</li>
       <li><strong>Images.</strong> Slides reference images by URL (<code>bg:</code> or markdown image syntax). The connector doesn't upload files.</li>
       <li><strong>Protocol.</strong> MCP versions <code>2025-03-26</code> and <code>2024-11-05</code>. Tools and prompts only; no server-sent events.</li>
     </ul>
@@ -209,7 +210,7 @@ $$\int_0^\infty e^{-x}\,dx = 1$$</code></pre>
     <table>
       <tr><th>Symptom</th><th>Fix</th></tr>
       <tr><td><code>401 Unauthorized</code></td><td>The token or API key is missing, revoked or mistyped. Reconnect, or generate a new key.</td></tr>
-      <tr><td>“Not found” on <code>get_deck</code> / <code>update_deck</code></td><td>The slug is wrong or the deck belongs to another account. Ask Claude to run <code>list_decks</code> first.</td></tr>
+      <tr><td><code>Deck '…' not found</code></td><td>The slug is wrong or the deck belongs to another account. Ask Claude to run <code>list_decks</code> first.</td></tr>
       <tr><td>Sign-in page loops or never returns to Claude</td><td>Make sure you've verified your email on mDeck, allow cookies for mdeck.dev, then try connecting again.</td></tr>
       <tr><td>Math shows as raw <code>$…$</code></td><td>Check for a stray <code>;</code> right after a closing <code>$</code>, or move complex expressions into a <code>$$…$$</code> block.</td></tr>
       <tr><td>A slide merged into the one before it</td><td>The <code>---</code> separator needs a blank line above and below it.</td></tr>
