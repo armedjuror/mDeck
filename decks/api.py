@@ -133,7 +133,10 @@ def mcp_endpoint(request):
             'id': None,
             'error': {'code': -32001, 'message': 'Unauthorized'},
         }, status=401)
-        response['WWW-Authenticate'] = 'Bearer realm="mDeck"'
+        # RFC 9728 §5.1: point clients straight at the protected-resource metadata
+        response['WWW-Authenticate'] = (
+            f'Bearer resource_metadata="{_base_url(request)}/.well-known/oauth-protected-resource"'
+        )
         return response
 
     try:
@@ -155,6 +158,13 @@ def mcp_endpoint(request):
 
     try:
         result = _dispatch_mcp(user, method, params)
+    except ToolError as e:
+        # Legacy direct-method calls (tools/call returns these as isError results)
+        return JsonResponse({
+            'jsonrpc': '2.0',
+            'id': rpc_id,
+            'error': {'code': -32602, 'message': str(e)},
+        }, status=200)
     except ValueError as e:
         return JsonResponse({
             'jsonrpc': '2.0',
@@ -246,76 +256,147 @@ def _dispatch_mcp(user, method, params):
         raise ValueError(f'Unknown method: {method}')
 
 
+_THEMES = ['dark', 'chalk', 'sepia', 'ocean', 'paper', 'forest']
+_SURFACES = ['blank', 'dots', 'rules']
+
+_READ_ONLY = {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False}
+
+
 def _mcp_tools_schema():
     return [
         {
             'name': 'list_decks',
-            'description': 'List all your decks',
-            'inputSchema': {'type': 'object', 'properties': {}},
-            'annotations': {'readOnlyHint': True, 'destructiveHint': False},
+            'title': 'List decks',
+            'description': (
+                "List every deck in the user's mDeck account. Returns id, title, slug, "
+                "status (draft / pending / published), theme, tags and updated_at for each. "
+                "Use this to find a deck's slug before calling get_deck, update_deck or append_slide."
+            ),
+            'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
+            'annotations': {**_READ_ONLY, 'title': 'List decks'},
         },
         {
             'name': 'get_deck',
-            'description': 'Get a deck by slug, including full markdown content',
+            'title': 'Get deck',
+            'description': (
+                "Read one deck: its full markdown content plus title, theme, category, tags, "
+                "status, slide_count and updated_at. Call this before update_deck so you can "
+                "edit the current content rather than overwrite it blind."
+            ),
             'inputSchema': {
                 'type': 'object',
-                'properties': {'slug': {'type': 'string', 'description': 'Deck slug'}},
+                'properties': {
+                    'slug': {'type': 'string', 'description': "The deck's slug, as returned by list_decks or create_deck."},
+                },
                 'required': ['slug'],
+                'additionalProperties': False,
             },
-            'annotations': {'readOnlyHint': True, 'destructiveHint': False},
+            'annotations': {**_READ_ONLY, 'title': 'Get deck'},
         },
         {
             'name': 'create_deck',
-            'description': 'Create a new deck',
+            'title': 'Create deck',
+            'description': (
+                "Create a new deck in the user's account. It is saved as a private draft (never "
+                "published) and the call returns its slug, edit_url and present_url. Write the "
+                "whole deck in `content`: slides are separated by a line containing only --- "
+                "with a blank line on each side, and each slide should start with a ## heading. "
+                "Supports KaTeX math ($...$ inline, $$...$$ block), fenced code blocks and tables."
+            ),
             'inputSchema': {
                 'type': 'object',
                 'properties': {
-                    'title': {'type': 'string'},
-                    'content': {'type': 'string', 'description': 'Markdown content, slides separated by \\n---\\n. Optionally start a slide with frontmatter: key: value lines (bg: <url>, reveal: incremental) followed by a blank line before the ## heading.'},
-                    'theme': {'type': 'string', 'enum': ['dark', 'chalk', 'sepia', 'ocean', 'paper', 'forest']},
-                    'tags': {'type': 'string', 'description': 'Comma-separated tags'},
-                    'category': {'type': 'string', 'description': 'Category name'},
-                    'surface': {'type': 'string', 'enum': ['blank', 'dots', 'rules'], 'description': 'Slide background texture overlay'},
-                    'font_size': {'type': 'integer', 'minimum': 20, 'maximum': 80, 'description': 'Font size in px (20–80, default 40)'},
+                    'title': {'type': 'string', 'description': 'Deck title.'},
+                    'content': {
+                        'type': 'string',
+                        'description': (
+                            'Full deck markdown, slides separated by \n\n---\n\n. A slide may start with '
+                            'frontmatter lines (bg: <image url>, reveal: incremental) followed by a blank '
+                            'line before its ## heading. Defaults to a single title slide.'
+                        ),
+                    },
+                    'theme': {'type': 'string', 'enum': _THEMES, 'description': 'Visual theme. Default: dark.'},
+                    'tags': {'type': 'string', 'description': 'Comma-separated tags, e.g. "maths, class 12".'},
+                    'category': {
+                        'type': 'string',
+                        'description': (
+                            'Name of one of the user\'s existing categories (case-insensitive; see '
+                            'list_categories). Categories are not created by this tool.'
+                        ),
+                    },
+                    'surface': {'type': 'string', 'enum': _SURFACES, 'description': 'Slide background texture. Default: blank.'},
+                    'font_size': {'type': 'integer', 'minimum': 20, 'maximum': 80, 'description': 'Base font size in px. Default: 40.'},
                 },
                 'required': ['title'],
+                'additionalProperties': False,
             },
-            'annotations': {'readOnlyHint': False, 'destructiveHint': False},
+            'annotations': {
+                'title': 'Create deck',
+                'readOnlyHint': False, 'destructiveHint': False,
+                'idempotentHint': False, 'openWorldHint': False,
+            },
         },
         {
             'name': 'update_deck',
-            'description': 'Update an existing deck',
+            'title': 'Update deck',
+            'description': (
+                "Change an existing deck's content, title, tags or theme. Only the fields you pass "
+                "are changed. WARNING: `content` REPLACES THE WHOLE DECK. To edit part of a deck, "
+                "call get_deck first, modify that markdown, and send back the complete result. "
+                "To add a slide at the end without touching the rest, use append_slide instead. "
+                "Each update saves a version snapshot (the last 20 are kept)."
+            ),
             'inputSchema': {
                 'type': 'object',
                 'properties': {
-                    'slug': {'type': 'string'},
-                    'content': {'type': 'string'},
-                    'title': {'type': 'string'},
-                    'tags': {'type': 'string'},
-                    'theme': {'type': 'string'},
+                    'slug': {'type': 'string', 'description': "The deck's slug."},
+                    'content': {'type': 'string', 'description': 'New full markdown for the entire deck. Replaces all existing slides.'},
+                    'title': {'type': 'string', 'description': 'New deck title.'},
+                    'tags': {'type': 'string', 'description': 'New comma-separated tags. Replaces the existing tags.'},
+                    'theme': {'type': 'string', 'enum': _THEMES, 'description': 'New visual theme.'},
                 },
                 'required': ['slug'],
+                'additionalProperties': False,
             },
-            'annotations': {'readOnlyHint': False, 'destructiveHint': True},
+            'annotations': {
+                'title': 'Update deck',
+                'readOnlyHint': False, 'destructiveHint': True,
+                'idempotentHint': True, 'openWorldHint': False,
+            },
         },
         {
             'name': 'append_slide',
-            'description': 'Append a new slide to an existing deck',
+            'title': 'Append slide',
+            'description': (
+                "Add one slide to the end of an existing deck. Existing slides are left as they are. "
+                "Pass the markdown for a single slide (start it with a ## heading) without any --- "
+                "separator; the separator is added for you. Returns the new slide_count."
+            ),
             'inputSchema': {
                 'type': 'object',
                 'properties': {
-                    'slug': {'type': 'string'},
-                    'slide_content': {'type': 'string', 'description': 'Markdown for the new slide (without ---)'},
+                    'slug': {'type': 'string', 'description': "The deck's slug."},
+                    'slide_content': {'type': 'string', 'description': 'Markdown for one slide, without ---.'},
                 },
                 'required': ['slug', 'slide_content'],
+                'additionalProperties': False,
             },
-            'annotations': {'readOnlyHint': False, 'destructiveHint': False},
+            'annotations': {
+                'title': 'Append slide',
+                'readOnlyHint': False, 'destructiveHint': True,
+                'idempotentHint': False, 'openWorldHint': False,
+            },
         },
         {
             'name': 'list_categories',
-            'description': 'List all your categories as a nested tree',
-            'inputSchema': {'type': 'object', 'properties': {}},
-            'annotations': {'readOnlyHint': True, 'destructiveHint': False},
+            'title': 'List categories',
+            'description': (
+                "List the user's deck categories as a tree (root categories with their children), "
+                "with each category's name, slug and deck_count. Use a name from here as "
+                "create_deck's `category`."
+            ),
+            'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
+            'annotations': {**_READ_ONLY, 'title': 'List categories'},
         },
     ]
 
@@ -437,6 +518,38 @@ def _mcp_get_prompt(name, arguments):
     }
 
 
+class ToolError(ValueError):
+    """A problem with the tool call the model can fix (bad slug, bad argument).
+    Returned to the client as a tool result with isError=true, per the MCP spec,
+    so the model sees the message and can retry."""
+
+
+def _get_own_deck(user, slug):
+    if not slug:
+        raise ToolError('slug is required')
+    deck = Deck.objects.filter(slug=slug, owner=user).select_related('theme', 'category').first()
+    if deck is None:
+        raise ToolError(f"Deck '{slug}' not found. Call list_decks to see your decks and their slugs.")
+    return deck
+
+
+def _resolve_theme(slug):
+    theme = Theme.objects.filter(slug=slug).first()
+    if theme is None:
+        valid = ', '.join(Theme.objects.order_by('slug').values_list('slug', flat=True)) or ', '.join(_THEMES)
+        raise ToolError(f"Unknown theme '{slug}'. Valid themes: {valid}.")
+    return theme
+
+
+def _resolve_category(user, name):
+    category = Category.objects.filter(user=user, name__iexact=name.strip()).first()
+    if category is None:
+        names = list(Category.objects.filter(user=user).order_by('name').values_list('name', flat=True))
+        hint = f"Your categories: {', '.join(names)}." if names else 'You have no categories yet; create one on mdeck.dev first, or omit category.'
+        raise ToolError(f"Category '{name}' not found. {hint}")
+    return category
+
+
 def _mcp_call_tool(user, name, args):
     handlers = {
         'list_decks': lambda: _mcp_list_decks(user),
@@ -448,7 +561,10 @@ def _mcp_call_tool(user, name, args):
     }
     if name not in handlers:
         raise ValueError(f'Unknown tool: {name}')
-    result = handlers[name]()
+    try:
+        result = handlers[name]()
+    except ToolError as e:
+        return {'content': [{'type': 'text', 'text': str(e)}], 'isError': True}
     return {'content': [{'type': 'text', 'text': json.dumps(result, indent=2, default=str)}]}
 
 
@@ -469,10 +585,7 @@ def _mcp_list_decks(user):
 
 
 def _mcp_get_deck(user, params):
-    slug = params.get('slug', '')
-    if not slug:
-        raise ValueError('slug is required')
-    deck = get_object_or_404(Deck, slug=slug, owner=user)
+    deck = _get_own_deck(user, params.get('slug', ''))
     return {
         'title': deck.title,
         'slug': deck.slug,
@@ -487,19 +600,28 @@ def _mcp_get_deck(user, params):
 
 
 def _mcp_create_deck(user, params):
-    title = params.get('title', 'Untitled Deck').strip() or 'Untitled Deck'
-    content = params.get('content', f'## {title}\n\nYour content here.')
-    theme_slug = params.get('theme', 'dark')
+    title = (params.get('title') or '').strip() or 'Untitled Deck'
+    content = params.get('content') or f'## {title}\n\nYour content here.'
     tags = params.get('tags', '')
+
+    theme = _resolve_theme(params['theme']) if params.get('theme') else (
+        Theme.objects.filter(slug='dark').first()
+    )
+    category = _resolve_category(user, params['category']) if params.get('category') else None
+
+    surface = params.get('surface') or 'blank'
+    if surface not in _SURFACES:
+        raise ToolError(f"Unknown surface '{surface}'. Valid surfaces: {', '.join(_SURFACES)}.")
+
+    font_size = params.get('font_size', 40)
+    try:
+        font_size = int(font_size)
+    except (TypeError, ValueError):
+        raise ToolError('font_size must be an integer between 20 and 80.')
+    if not 20 <= font_size <= 80:
+        raise ToolError(f'font_size {font_size} is out of range; use 20 to 80.')
+
     slug = generate_unique_slug(title)
-
-    category = None
-    cat_name = params.get('category')
-    if cat_name:
-        category = Category.objects.filter(user=user, name__iexact=cat_name).first()
-
-    theme = Theme.objects.filter(slug=theme_slug).first() or Theme.objects.filter(slug='dark').first()
-
     deck = Deck.objects.create(
         owner=user,
         title=title,
@@ -508,6 +630,8 @@ def _mcp_create_deck(user, params):
         theme=theme,
         tags=tags,
         category=category,
+        surface=surface,
+        font_size=font_size,
     )
     DeckVersion.objects.create(deck=deck, content=content)
     return {
@@ -518,10 +642,11 @@ def _mcp_create_deck(user, params):
 
 
 def _mcp_update_deck(user, params):
-    slug = params.get('slug', '')
-    if not slug:
-        raise ValueError('slug is required')
-    deck = get_object_or_404(Deck, slug=slug, owner=user)
+    deck = _get_own_deck(user, params.get('slug', ''))
+    # Validate before mutating so a bad theme doesn't half-apply the update.
+    theme = _resolve_theme(params['theme']) if params.get('theme') else None
+    if 'content' in params and not (params['content'] or '').strip():
+        raise ToolError('content is empty. Pass the full deck markdown, or omit content to leave it unchanged.')
 
     if 'content' in params:
         deck.content = params['content']
@@ -529,23 +654,18 @@ def _mcp_update_deck(user, params):
         deck.title = params['title'].strip()
     if 'tags' in params:
         deck.tags = params['tags']
-    if 'theme' in params:
-        t = Theme.objects.filter(slug=params['theme']).first()
-        if t:
-            deck.theme = t
+    if theme:
+        deck.theme = theme
     deck.save()
     DeckVersion.objects.create(deck=deck, content=deck.content)
     return {'updated_at': deck.updated_at.isoformat(), 'slug': deck.slug}
 
 
 def _mcp_append_slide(user, params):
-    slug = params.get('slug', '')
-    slide_content = params.get('slide_content', '')
-    if not slug:
-        raise ValueError('slug is required')
+    slide_content = params.get('slide_content') or ''
     if not slide_content.strip():
-        raise ValueError('slide_content is required')
-    deck = get_object_or_404(Deck, slug=slug, owner=user)
+        raise ToolError('slide_content is required')
+    deck = _get_own_deck(user, params.get('slug', ''))
     deck.content = deck.content.rstrip() + '\n\n---\n\n' + slide_content.strip()
     deck.save()
     DeckVersion.objects.create(deck=deck, content=deck.content)
@@ -687,7 +807,6 @@ def oauth_register(request):
         'token_endpoint_auth_method': 'client_secret_post',
     }, status=201)
 
-@require_GET
 def _base_url(request):
     """Build the base URL with the correct scheme.
     Cloudflare terminates TLS and forwards over HTTP, so request.scheme is
@@ -700,6 +819,7 @@ def _base_url(request):
     return host
 
 
+@require_GET
 def oauth_protected_resource(request):
     """RFC 9728 — lets MCP clients discover the authorization server for this resource."""
     base = _base_url(request)
