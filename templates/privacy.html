@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}Privacy Policy{% endblock %}
+
+{% block seo_meta %}
+<meta name="description" content="How mDeck collects, uses, stores and shares data, including data handled through the mDeck MCP connector for Claude.">
+<link rel="canonical" href="https://mdeck.dev/privacy/">
+{% endblock %}
+
+{% block content %}
+<div class="doc-layout">
+
+  <aside class="doc-toc">
+    <div class="doc-toc-title">On this page</div>
+    <a href="#summary">Summary</a>
+    <a href="#collect">What we collect</a>
+    <a href="#mcp">MCP connector</a>
+    <a href="#use">How we use it</a>
+    <a href="#share">Who we share it with</a>
+    <a href="#public">Public content</a>
+    <a href="#retention">Retention &amp; deletion</a>
+    <a href="#security">Security</a>
+    <a href="#rights">Your rights</a>
+    <a href="#children">Children</a>
+    <a href="#changes">Changes</a>
+    <a href="#contact">Contact</a>
+  </aside>
+
+  <article class="prose">
+    <div class="eyebrow">Legal</div>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective {{ effective_date }}</p>
+    <p class="lede">This policy covers mdeck.dev, its web app, and the mDeck MCP server at <code>mdeck.dev/api/mcp/</code> (the “connector”). mDeck is an independent open-source project run by Ajwad Juman in Bengaluru, India. In this policy, “we” and “us” mean mDeck.</p>
+
+    <!-- ── Summary ──────────────────────────────────────────────── -->
+    <h2 id="summary">Summary</h2>
+    <ul>
+      <li>We collect what we need to run your account and store your decks, and nothing more.</li>
+      <li>We don't sell your data, show ads, or use third-party analytics or tracking cookies.</li>
+      <li>We don't use your decks to train AI models.</li>
+      <li>Through the connector, mDeck only receives what Claude sends in a tool call. It never sees your conversation with Claude.</li>
+      <li>You can ask us to delete your account and everything in it at any time.</li>
+    </ul>
+
+    <!-- ── Collect ──────────────────────────────────────────────── -->
+    <h2 id="collect">What we collect</h2>
+
+    <h3>Account data</h3>
+    <ul>
+      <li>Your email address, and your password stored as a salted hash. We never see the plain password.</li>
+      <li>Profile details you choose to add, such as a bio or avatar URL.</li>
+      <li>If you complete onboarding: your answers about how you make slides (subject, tone, depth and similar), and the SKILL.md file we generate from them.</li>
+    </ul>
+
+    <h3>Content you create</h3>
+    <ul>
+      <li>Decks: title, markdown content, description, tags, theme and display settings, status, and created and updated times.</li>
+      <li>Version snapshots of each deck's content.</li>
+      <li>The categories you create.</li>
+    </ul>
+
+    <h3>Credentials</h3>
+    <ul>
+      <li>API keys and OAuth access tokens, stored only as SHA-256 hashes, with a short key prefix (so you can tell keys apart) and the time each was last used.</li>
+      <li>OAuth client records for apps that connect to mDeck, such as Claude: client name, client ID, hashed client secret and allowed redirect URLs.</li>
+      <li>Short-lived authorization codes, which expire after five minutes.</li>
+    </ul>
+
+    <h3>Technical data</h3>
+    <ul>
+      <li>A session cookie that keeps you signed in, and a CSRF cookie that protects forms. We set no advertising or analytics cookies.</li>
+      <li>A view counter on each deck. It counts views; it doesn't record who viewed.</li>
+      <li>Standard web-server and network logs (IP address, user agent, requested URL, time). We use these only to keep the service running and secure.</li>
+    </ul>
+
+    <!-- ── MCP ──────────────────────────────────────────────────── -->
+    <h2 id="mcp">MCP connector</h2>
+    <p>When you connect mDeck to Claude or another MCP client:</p>
+    <ul>
+      <li><strong>Sign-in.</strong> You sign in on mdeck.dev and approve access. Claude never receives your mDeck password. It gets an access token limited to the <code>mcp</code> scope.</li>
+      <li><strong>What we receive.</strong> Only the tool name and the arguments Claude sends, such as a deck slug, title, markdown or theme. We don't receive your chat history, files you attach in Claude, or anything else from your Claude account.</li>
+      <li><strong>What we send back.</strong> Your own decks and categories, as requested by the tool. A token can only reach the data of the account that approved it.</li>
+      <li><strong>What we store.</strong> Decks created or changed through the connector are stored like any other deck, along with a version snapshot. We record when a token was last used. We don't keep a separate log of tool calls or their contents.</li>
+      <li><strong>What the connector can't do.</strong> It can't delete your data, publish decks to the public gallery, or read other users' private decks.</li>
+    </ul>
+    <p>How Anthropic handles your conversations with Claude is governed by <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">Anthropic's privacy policy</a>, not this one.</p>
+
+    <!-- ── Use ──────────────────────────────────────────────────── -->
+    <h2 id="use">How we use data</h2>
+    <ul>
+      <li>To provide mDeck: store, render, present, export and version your decks, and answer connector requests.</li>
+      <li>To run your account: sign-in, email verification and password resets.</li>
+      <li>To generate a personalised SKILL.md during onboarding, if you ask for one.</li>
+      <li>To review decks you submit to the public gallery.</li>
+      <li>To secure the service, prevent abuse and fix problems.</li>
+      <li>To meet legal obligations.</li>
+    </ul>
+    <p>We don't use your content for advertising or profiling, and we don't use it to train machine-learning models.</p>
+
+    <!-- ── Share ────────────────────────────────────────────────── -->
+    <h2 id="share">Who we share data with</h2>
+    <p>We use a small number of service providers, each only for the purpose below:</p>
+    <table>
+      <tr><th>Provider</th><th>Purpose</th><th>Data involved</th></tr>
+      <tr><td>Oracle Cloud</td><td>Hosting the app and database</td><td>All data described above</td></tr>
+      <tr><td>Cloudflare</td><td>DNS, TLS and protection against attacks</td><td>Network traffic, IP address</td></tr>
+      <tr><td>Resend</td><td>Sending account emails (verification, password reset)</td><td>Email address, email content</td></tr>
+      <tr><td>Anthropic</td><td>Generating your onboarding SKILL.md, only when you ask for it</td><td>Your onboarding answers</td></tr>
+      <tr><td>Google Fonts, cdnjs</td><td>Serving fonts and front-end libraries to your browser</td><td>IP address and user agent, as with any web request</td></tr>
+    </table>
+    <p>Apart from these providers, we share data only if the law requires it, or to protect the rights and safety of users or the service. We don't sell or rent personal data.</p>
+
+    <!-- ── Public ───────────────────────────────────────────────── -->
+    <h2 id="public">Public content</h2>
+    <p>Decks are private drafts until you submit one to the gallery. Once a deck is published, anyone can view it, along with its title, description, tags and author. If you turn on “allow copy”, other users can copy it into their own accounts. You can unpublish at any time, but copies made before that stay with the users who made them.</p>
+
+    <!-- ── Retention ────────────────────────────────────────────── -->
+    <h2 id="retention">Retention &amp; deletion</h2>
+    <ul>
+      <li>Account data and decks are kept until you delete them or close your account.</li>
+      <li>Deleting a deck deletes its version history too. For each deck, we keep only the 20 most recent snapshots.</li>
+      <li>Revoked API keys are deleted immediately. Authorization codes expire after five minutes.</li>
+      <li>Server logs are kept only as long as needed for operations and security.</li>
+      <li>To close your account, email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> from your account's address. We'll delete your account, decks, versions, categories, keys and tokens within 30 days. Database backups roll over within a further 30 days.</li>
+    </ul>
+
+    <!-- ── Security ─────────────────────────────────────────────── -->
+    <h2 id="security">Security</h2>
+    <p>All traffic uses HTTPS. Passwords, API keys, OAuth tokens and client secrets are stored as hashes. OAuth uses PKCE, and tokens can only reach their owner's data. No system is perfectly secure. If you find a vulnerability, please report it privately to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> rather than in a public issue.</p>
+
+    <!-- ── Rights ───────────────────────────────────────────────── -->
+    <h2 id="rights">Your rights</h2>
+    <p>You can access, correct, export or delete your data. Most of this is available in the app: edit your profile, download decks, and delete decks, keys and categories. For anything else, including a full copy of your data or account deletion, email us. Depending on where you live, laws such as India's Digital Personal Data Protection Act, 2023 or the EU/UK GDPR may give you further rights, such as objecting to processing or complaining to a regulator. We'll honour them. We reply to requests within 30 days.</p>
+
+    <!-- ── Children ─────────────────────────────────────────────── -->
+    <h2 id="children">Children</h2>
+    <p>mDeck isn't meant for children under 13, and we don't knowingly collect their data. If you think a child has created an account, contact us and we'll delete it.</p>
+
+    <!-- ── Changes ──────────────────────────────────────────────── -->
+    <h2 id="changes">Changes</h2>
+    <p>If we change this policy, we'll update the effective date above. For significant changes, we'll also email account holders before the change takes effect. Past versions are kept in the <a href="https://github.com/armedjuror/mDeck/commits/main/templates/privacy.html" target="_blank" rel="noopener">project's Git history</a>.</p>
+
+    <!-- ── Contact ──────────────────────────────────────────────── -->
+    <h2 id="contact">Contact</h2>
+    <p>Ajwad Juman, mDeck<br>Bengaluru, Karnataka, India<br><a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+  </article>
+</div>
+{% endblock %}

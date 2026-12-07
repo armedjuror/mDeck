@@ -6,6 +6,7 @@ the .mcp-tab switcher. Requires showToast() (from app.js, loaded in base.html).
 <div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6">
   Add mDeck as an MCP server so Claude can create and manage your decks directly.
   Generate an API key, then add one of the configs below to your Claude client.
+  <a href="{% url 'mcp_docs' %}" style="color:var(--accent)">Full MCP docs →</a>
 </div>
 
 <!-- Tab switcher -->
@@ -21,9 +22,8 @@ the .mcp-tab switcher. Requires showToast() (from app.js, loaded in base.html).
     Run this command in your terminal (replace <code style="color:var(--accent)">YOUR_KEY</code> with your API key):
   </div>
   <div style="position:relative">
-    <pre id="mcp-code-snippet" style="background:#111;border:1px solid var(--border);padding:14px;font-size:11px;font-family:var(--font-code);color:var(--text);overflow-x:auto;white-space:pre;margin:0;line-height:1.6">claude mcp add mdeck \
-  --transport http \
-  --url {{ request.scheme }}://{{ request.get_host }}/api/mcp/ \
+    <pre id="mcp-code-snippet" style="background:#111;border:1px solid var(--border);padding:14px;font-size:11px;font-family:var(--font-code);color:var(--text);overflow-x:auto;white-space:pre;margin:0;line-height:1.6">claude mcp add --transport http mdeck \
+  {{ request.scheme }}://{{ request.get_host }}/api/mcp/ \
   --header "Authorization: Bearer YOUR_KEY"</pre>
     <button onclick="copyMcpSnippet('mcp-code-snippet')" class="btn btn-ghost btn-sm" style="position:absolute;top:8px;right:8px;font-size:10px">Copy</button>
   </div>

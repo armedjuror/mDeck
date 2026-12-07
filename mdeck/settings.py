@@ -103,6 +103,11 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = ''
 ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')
 ANTHROPIC_MODEL   = config('ANTHROPIC_MODEL', default='claude-opus-4-8')
 
+# ── Legal / contact ───────────────────────────────────────────────────────────
+# Shown on /privacy/ and /docs/mcp/ as the address for privacy and support requests.
+CONTACT_EMAIL = config('CONTACT_EMAIL', default='privacy@mdeck.dev')
+PRIVACY_EFFECTIVE_DATE = config('PRIVACY_EFFECTIVE_DATE', default='8 December 2026')
+
 # ── Email / Resend ────────────────────────────────────────────────────────────
 RESEND_API_KEY = config('RESEND_API_KEY', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='mDeck <noreply@mdeck.dev>')

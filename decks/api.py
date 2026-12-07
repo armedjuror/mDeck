@@ -707,7 +707,8 @@ def oauth_protected_resource(request):
         'resource': f'{base}/api/mcp/',
         'authorization_servers': [base],
         'bearer_methods_supported': ['header'],
-        'resource_documentation': f'{base}/profile/',
+        'resource_documentation': f'{base}/docs/mcp/',
+        'resource_policy_uri': f'{base}/privacy/',
     })
 
 
